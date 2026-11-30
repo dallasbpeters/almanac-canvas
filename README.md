@@ -8,7 +8,7 @@ Share an Almanac Desk canvas to the web. Anyone with the link can view it and co
 2. Click **Generate key**. The key is saved in your Keychain and copied.
 3. Click **Deploy to Vercel**, or use this button:
 
-   [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FRoleModel%2Falmanac-canvas&project-name=almanac-canvas&repository-name=almanac-canvas&env=SHARE_TOKEN&envDescription=The%20key%20from%20Almanac%20Desk%20%3E%20Settings%20%3E%20Connections%20%3E%20Canvas%20sharing&stores=%5B%7B%22type%22%3A%22blob%22%7D%5D)
+   [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fdallasbpeters%2Falmanac-canvas&project-name=almanac-canvas&repository-name=almanac-canvas&env=SHARE_TOKEN&envDescription=The%20key%20from%20Almanac%20Desk%20%3E%20Settings%20%3E%20Connections%20%3E%20Canvas%20sharing&stores=%5B%7B%22type%22%3A%22blob%22%7D%5D)
 
    Sign in or sign up, paste the key when Vercel asks for **SHARE_TOKEN**, and let it add a Blob store.
 4. Copy your project's address (for example `https://almanac-canvas-yourname.vercel.app`) into **Service address** in Settings.
