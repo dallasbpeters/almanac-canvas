@@ -91,6 +91,12 @@ body.board #zoom, body.board #world { display: none; }
 .bcard .t { font-weight: 600; overflow-wrap: anywhere; }
 .bcard .md { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .bcard .badge { top: -8px; right: -8px; }
+.bcard .cl { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.bcard .cl li { display: flex; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }
+.bcard .cl li::before { content: '☐'; color: var(--muted); }
+.bcard .cl li.done { color: var(--muted); } .bcard .cl li.done span { text-decoration: line-through; }
+.bcard .cl li.done::before { content: '☑'; color: var(--c4); }
+.bcard .prog { margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { #cols { padding: 12px; } .col { width: min(280px, calc(100vw - 48px)); max-height: none; } }
 #msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; }
 @media (max-width: 760px) {
@@ -173,7 +179,10 @@ body.board #zoom, body.board #world { display: none; }
         const el = document.createElement('div'); el.className = 'bcard'; el.dataset.node = k.id;
         el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Comment on: ${itemLabel(k)}`);
         const kc = colorOf(k.color); if (kc) { el.classList.add('colored'); el.style.setProperty('--nc', kc); }
-        el.innerHTML = `<div class="t">${esc(k.title || 'Untitled')}</div>` + (k.notes ? `<div class="md">${md(k.notes)}</div>` : '');
+        const cl = Array.isArray(k.checklist) ? k.checklist : [];
+        const doneCount = cl.filter((i) => i.done).length;
+        el.innerHTML = `<div class="t">${esc(k.title || 'Untitled')}</div>` + (k.notes ? `<div class="md">${md(k.notes)}</div>` : '')
+          + (cl.length ? `<ul class="cl" aria-label="Checklist, ${doneCount} of ${cl.length} done">${cl.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${esc(i.text)}</span></li>`).join('')}</ul><div class="prog">${doneCount}/${cl.length} done</div>` : '');
         el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', (e) => e.stopPropagation()); });
         el.addEventListener('click', () => select(k.id));
         el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k.id); } });
