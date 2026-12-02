@@ -1,418 +1,962 @@
 <!doctype html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
-<title>Shared</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
-<style>
-:root {
-  --bg: #f4f4f2; --dot: #d9d9d4; --surface: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
-  --line: #e2e2dd; --accent: #2f6fde; --accent-text: #ffffff; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.06);
-  --c1: #e5484d; --c2: #f76b15; --c3: #e2a336; --c4: #30a46c; --c5: #0797b9; --c6: #8e4ec6;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #141413; --dot: #2a2a28; --surface: #1f1f1d; --text: #ecece8; --muted: #9b9b95;
-    --line: #34342f; --accent: #6c9cf0; --accent-text: #0d0d0c; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #141413; --dot: #2a2a28; --surface: #1f1f1d; --text: #ecece8; --muted: #9b9b95;
-  --line: #34342f; --accent: #6c9cf0; --accent-text: #0d0d0c; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; height: 100dvh; overflow: hidden; }
-header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
-header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-header .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
-button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 10px; }
-button:hover { border-color: var(--muted); }
-button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#stage { position: relative; overflow: hidden; touch-action: none; cursor: grab; background-color: var(--bg); background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 24px 24px; }
-#stage.dragging { cursor: grabbing; }
-#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.node { position: absolute; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); overflow: auto; padding: 12px 14px; cursor: pointer; }
-.node.colored { border-width: 2px; border-color: var(--nc); background: color-mix(in srgb, var(--nc) 7%, var(--surface)); }
-.node.selected { outline: 3px solid var(--accent); outline-offset: 2px; }
-.node.group { background: color-mix(in srgb, var(--nc, var(--muted)) 5%, transparent); box-shadow: none; border-style: dashed; overflow: visible; cursor: default; padding: 0; }
-.node.group .glabel { position: absolute; top: -26px; left: 0; font-weight: 600; font-size: 13px; color: var(--muted); }
-.node img { max-width: 100%; height: auto; display: block; border-radius: 6px; }
-.md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
-.md h1 { font-size: 22px; line-height: 1.25; margin: 0 0 8px; } .md h2 { font-size: 17px; margin: 0 0 6px; } .md h3 { font-size: 15px; }
-.md p, .md ul, .md ol { margin: 0 0 8px; } .md ul, .md ol { padding-left: 20px; }
-.md a { color: var(--accent); } .md code { background: color-mix(in srgb, var(--text) 8%, transparent); padding: 1px 4px; border-radius: 4px; font-size: 12.5px; }
-.badge { position: absolute; top: -10px; right: -10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--accent-text); font-size: 12px; font-weight: 600; display: grid; place-items: center; box-shadow: var(--shadow); pointer-events: none; }
-.nodewrap { position: absolute; }
-svg.edges { position: absolute; overflow: visible; pointer-events: none; }
-svg.edges path { fill: none; stroke: var(--muted); stroke-width: 2; }
-svg.edges text { fill: var(--muted); font-size: 13px; }
-#zoom { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 6px; }
-#zoom button { width: 36px; height: 36px; padding: 0; box-shadow: var(--shadow); }
-aside { border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
-aside .head { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-aside .head h2 { margin: 0; font-size: 14px; font-weight: 600; }
-#filter { font-size: 12px; color: var(--muted); }
-#list { flex: 1; overflow: auto; padding: 8px 16px; }
-.c { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.c:last-child { border-bottom: 0; }
-.c .who { font-weight: 600; font-size: 13px; } .c .when { color: var(--muted); font-size: 12px; margin-left: 6px; }
-.c .on { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--accent); background: none; border: 0; padding: 0; text-align: left; }
-.c .txt { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.empty { color: var(--muted); padding: 16px 0; }
-form { border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
-form input, form textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
-form textarea { min-height: 72px; resize: vertical; }
-.chip { display: none; align-items: center; gap: 6px; font-size: 12px; color: var(--accent); }
-.chip.show { display: flex; }
-.chip button { border: 0; padding: 0 4px; color: var(--muted); background: none; }
-.row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
-.note { font-size: 12px; color: var(--muted); }
-.err { color: var(--c1); font-size: 12px; }
-#toggle { display: none; }
-body.board #stage { overflow: auto; cursor: auto; touch-action: auto; background-image: none; }
-body.board #zoom, body.board #world { display: none; }
-#cols { display: flex; align-items: flex-start; gap: 14px; padding: 16px; min-height: 100%; width: max-content; }
-.col { width: 280px; flex: none; background: color-mix(in srgb, var(--text) 4%, var(--bg)); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; max-height: calc(100dvh - 90px); }
-.col.colored { border-top: 3px solid var(--nc); }
-.col h2 { margin: 0; padding: 10px 12px 6px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
-.col h2 .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
-.col .cards { overflow: auto; padding: 4px 10px 10px; display: grid; gap: 8px; }
-.col .none { color: var(--muted); font-size: 12px; padding: 4px 2px 8px; }
-.bcard { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px; cursor: pointer; text-align: left; }
-.bcard.colored { border-left: 4px solid var(--nc); }
-.bcard.selected { outline: 3px solid var(--accent); outline-offset: 2px; }
-.bcard .t { font-weight: 600; overflow-wrap: anywhere; }
-.bcard .md { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.bcard .badge { top: -8px; right: -8px; }
-.bcard .cl { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
-.bcard .cl li { display: flex; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }
-.bcard .cl li::before { content: '☐'; color: var(--muted); }
-.bcard .cl li.done { color: var(--muted); } .bcard .cl li.done span { text-decoration: line-through; }
-.bcard .cl li.done::before { content: '☑'; color: var(--c4); }
-.bcard .links { margin-top: 6px; display: grid; gap: 2px; font-size: 13px; }
-.bcard .links a { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bcard .links a::before { content: '🔗 '; }
-.bcard .prog { margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-@media (max-width: 760px) { #cols { padding: 12px; } .col { width: min(280px, calc(100vw - 48px)); max-height: none; } }
-#msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; }
-@media (max-width: 760px) {
-  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-  aside { border-left: 0; border-top: 1px solid var(--line); max-height: 55dvh; display: none; }
-  aside.open { display: flex; }
-  #toggle { display: inline-block; }
-  header .meta { display: none; }
-}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Shared</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <style>
+    :root {
+      --bg: oklch(96.66% 0.00254 107.108);
+      --dot: oklch(88.389% 0.00667 106.772);
+      --surface: oklch(100% 0.00011 271.152);
+      --text: oklch(28.298% 0.00289 197.608);
+      --muted: oklch(52.621% 0.00763 106.786);
+      --line: oklch(92.878% 0.01058 106.764);
+      --accent: oklch(50.786% 0.20921 261.203);
+      --accent-text: oklch(100% 0.00011 271.152);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 4px 16px rgba(0, 0, 0, .06);
+      --c1: oklch(57.878% 0.23212 28.054);
+      --c2: oklch(68.293% 0.20043 43.02);
+      --c3: oklch(76.61% 0.16664 68.981);
+      --c4: oklch(66.167% 0.16865 153.074);
+      --c5: oklch(65.378% 0.12027 221.411);
+      --c6: oklch(43.864% 0.21715 301.09);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: oklch(19.012% 0.0016 197.768);
+        --dot: oklch(33.115% 0.00856 106.933);
+        --surface: oklch(23.436% 0.00247 248.181);
+        --text: oklch(96.442% 0.01311 106.778);
+        --muted: oklch(67.046% 0.01292 106.841);
+        --line: oklch(32.328% 0.00861 106.945);
+        --accent: oklch(52.422% 0.22608 261.465);
+        --accent-text: oklch(15.479% 0.00212 286.034);
+        --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .3);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: oklch(19.012% 0.0016 197.768);
+      --dot: oklch(33.115% 0.00856 106.933);
+      --surface: oklch(23.436% 0.00247 248.181);
+      --text: oklch(96.442% 0.01311 106.778);
+      --muted: oklch(67.046% 0.01292 106.841);
+      --line: oklch(32.328% 0.00861 106.945);
+      --accent: oklch(52.422% 0.22608 261.465);
+      --accent-text: oklch(15.479% 0.00212 286.034);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .3);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 Inter, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-rows: auto 1fr;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    header h1 {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    header .meta {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    button:hover {
+      border-color: var(--muted);
+    }
+
+    button:focus-visible,
+    textarea:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    #stage {
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    #stage.dragging {
+      cursor: grabbing;
+    }
+
+    #world {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+    }
+
+    .node {
+      position: absolute;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      overflow: auto;
+      padding: 12px 14px;
+      cursor: pointer;
+    }
+
+    .node.colored {
+      border-width: 2px;
+      border-color: var(--nc);
+      background: color-mix(in srgb, var(--nc) 7%, var(--surface));
+    }
+
+    .node.selected {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .node.group {
+      background: color-mix(in srgb, var(--nc, var(--muted)) 5%, transparent);
+      box-shadow: none;
+      border-style: dashed;
+      overflow: visible;
+      cursor: default;
+      padding: 0;
+    }
+
+    .node.group .glabel {
+      position: absolute;
+      top: -26px;
+      left: 0;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .node img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+    }
+
+    .md> :first-child {
+      margin-top: 0;
+    }
+
+    .md> :last-child {
+      margin-bottom: 0;
+    }
+
+    .md h1 {
+      font-size: 22px;
+      line-height: 1.25;
+      margin: 0 0 8px;
+    }
+
+    .md h2 {
+      font-size: 17px;
+      margin: 0 0 6px;
+    }
+
+    .md h3 {
+      font-size: 15px;
+    }
+
+    .md p,
+    .md ul,
+    .md ol {
+      margin: 0 0 8px;
+    }
+
+    .md ul,
+    .md ol {
+      padding-left: 20px;
+    }
+
+    .md a {
+      color: var(--accent);
+    }
+
+    .md code {
+      background: color-mix(in srgb, var(--text) 8%, transparent);
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 12.5px;
+    }
+
+    .badge {
+      position: absolute;
+      top: -10px;
+      right: -10px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 11px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 12px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow);
+      pointer-events: none;
+    }
+
+    .nodewrap {
+      position: absolute;
+    }
+
+    svg.edges {
+      position: absolute;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    svg.edges path {
+      fill: none;
+      stroke: var(--muted);
+      stroke-width: 2;
+    }
+
+    svg.edges text {
+      fill: var(--muted);
+      font-size: 13px;
+    }
+
+    #zoom {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      display: flex;
+      gap: 6px;
+    }
+
+    #zoom button {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      box-shadow: var(--shadow);
+    }
+
+    aside {
+      border-left: 1px solid var(--line);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    aside .head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    aside .head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    #filter {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    #list {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 16px;
+    }
+
+    .c {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .c:last-child {
+      border-bottom: 0;
+    }
+
+    .c .who {
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .c .when {
+      color: var(--muted);
+      font-size: 12px;
+      margin-left: 6px;
+    }
+
+    .c .on {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--accent);
+      background: none;
+      border: 0;
+      padding: 0;
+      text-align: left;
+    }
+
+    .c .txt {
+      margin-top: 2px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .empty {
+      color: var(--muted);
+      padding: 16px 0;
+    }
+
+    form {
+      border-top: 1px solid var(--line);
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      display: grid;
+      gap: 8px;
+    }
+
+    form input,
+    form textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      width: 100%;
+    }
+
+    form textarea {
+      min-height: 72px;
+      resize: vertical;
+    }
+
+    .chip {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    .chip.show {
+      display: flex;
+    }
+
+    .chip button {
+      border: 0;
+      padding: 0 4px;
+      color: var(--muted);
+      background: none;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .err {
+      color: var(--c1);
+      font-size: 12px;
+    }
+
+    #toggle {
+      display: none;
+    }
+
+    body.board #stage {
+      overflow: auto;
+      cursor: auto;
+      touch-action: auto;
+      background-image: none;
+    }
+
+    body.board #zoom,
+    body.board #world {
+      display: none;
+    }
+
+    #cols {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px;
+      min-height: 100%;
+      width: max-content;
+    }
+
+    .col {
+      width: 280px;
+      flex: none;
+      background: color-mix(in srgb, var(--text) 4%, var(--bg));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 90px);
+    }
+
+    .col.colored {
+      border-top: 3px solid var(--nc);
+    }
+
+    .col h2 {
+      margin: 0;
+      padding: 10px 12px 6px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+
+    .col h2 .n {
+      color: var(--muted);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .col .cards {
+      overflow: auto;
+      padding: 4px 10px 10px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .col .none {
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 2px 8px;
+    }
+
+    .bcard {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      padding: 10px 12px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .bcard.colored {
+      border-left: 4px solid var(--nc);
+    }
+
+    .bcard.selected {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .bcard .t {
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .bcard .md {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .bcard .badge {
+      top: -8px;
+      right: -8px;
+    }
+
+    .bcard .cl {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 3px;
+      font-size: 13px;
+    }
+
+    .bcard .cl li {
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+      overflow-wrap: anywhere;
+    }
+
+    .bcard .cl li::before {
+      content: '☐';
+      color: var(--muted);
+    }
+
+    .bcard .cl li.done {
+      color: var(--muted);
+    }
+
+    .bcard .cl li.done span {
+      text-decoration: line-through;
+    }
+
+    .bcard .cl li.done::before {
+      content: '☑';
+      color: var(--c4);
+    }
+
+    .bcard .links {
+      margin-top: 6px;
+      display: grid;
+      gap: 2px;
+      font-size: 13px;
+    }
+
+    .bcard .links a {
+      color: var(--accent);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bcard .links a::before {
+      content: '🔗 ';
+    }
+
+    .bcard .prog {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 760px) {
+      #cols {
+        padding: 12px;
+      }
+
+      .col {
+        width: min(280px, calc(100vw - 48px));
+        max-height: none;
+      }
+    }
+
+    #msg {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      text-align: center;
+      padding: 16px;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+
+      aside {
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        max-height: 55dvh;
+        display: none;
+      }
+
+      aside.open {
+        display: flex;
+      }
+
+      #toggle {
+        display: inline-block;
+      }
+
+      header .meta {
+        display: none;
+      }
+    }
+  </style>
 </head>
+
 <body>
-<header>
-  <h1 id="title">Loading…</h1>
-  <span class="meta" id="updated"></span>
-  <button id="toggle" type="button" aria-controls="panel">Comments</button>
-</header>
-<main id="stage" aria-label="Canvas">
-  <div id="world"></div>
-  <div id="msg">Loading the canvas…</div>
-  <div id="zoom">
-    <button type="button" id="zout" aria-label="Zoom out">−</button>
-    <button type="button" id="zfit" aria-label="Fit to screen">⤢</button>
-    <button type="button" id="zin" aria-label="Zoom in">+</button>
-  </div>
-</main>
-<aside id="panel" aria-label="Comments">
-  <div class="head"><h2 id="ccount">Comments</h2><button type="button" id="filter" hidden>Show all</button></div>
-  <div id="list"><p class="empty">No comments yet.</p></div>
-  <form id="form" autocomplete="on">
-    <div class="chip" id="chip"><span id="chiptext"></span><button type="button" id="chipx" aria-label="Comment on the whole canvas">×</button></div>
-    <p class="note" id="hint">Tip: click a card to comment on it.</p>
-    <input id="name" name="name" placeholder="Your name" maxlength="80" required>
-    <textarea id="text" name="text" placeholder="Add a comment" maxlength="4000" required></textarea>
-    <div class="row"><span class="err" id="err" role="alert"></span><button class="primary" type="submit" id="send">Comment</button></div>
-  </form>
-</aside>
-<script>
-(() => {
-  const id = location.pathname.split('/').filter(Boolean).pop();
-  const $ = (s) => document.getElementById(s);
-  const stage = $('stage'), world = $('world');
-  const PRESET = { '1': 'var(--c1)', '2': 'var(--c2)', '3': 'var(--c3)', '4': 'var(--c4)', '5': 'var(--c5)', '6': 'var(--c6)' };
-  let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true;
-  let view = { x: 0, y: 0, k: 1 };
-  const nodeEls = new Map();
+  <header>
+    <h1 id="title">Loading…</h1>
+    <span class="meta" id="updated"></span>
+    <button id="toggle" type="button" aria-controls="panel">Comments</button>
+  </header>
+  <main id="stage" aria-label="Canvas">
+    <div id="world"></div>
+    <div id="msg">Loading the canvas…</div>
+    <div id="zoom">
+      <button type="button" id="zout" aria-label="Zoom out">−</button>
+      <button type="button" id="zfit" aria-label="Fit to screen">⤢</button>
+      <button type="button" id="zin" aria-label="Zoom in">+</button>
+    </div>
+  </main>
+  <aside id="panel" aria-label="Comments">
+    <div class="head">
+      <h2 id="ccount">Comments</h2><button type="button" id="filter" hidden>Show all</button>
+    </div>
+    <div id="list">
+      <p class="empty">No comments yet.</p>
+    </div>
+    <form id="form" autocomplete="on">
+      <div class="chip" id="chip"><span id="chiptext"></span><button type="button" id="chipx"
+          aria-label="Comment on the whole canvas">×</button></div>
+      <p class="note" id="hint">Tip: click a card to comment on it.</p>
+      <input id="name" name="name" placeholder="Your name" maxlength="80" required>
+      <textarea id="text" name="text" placeholder="Add a comment" maxlength="4000" required></textarea>
+      <div class="row"><span class="err" id="err" role="alert"></span><button class="primary" type="submit"
+          id="send">Comment</button></div>
+    </form>
+  </aside>
+  <script>
+    (() => {
+      const id = location.pathname.split('/').filter(Boolean).pop();
+      const $ = (s) => document.getElementById(s);
+      const stage = $('stage'), world = $('world');
+      const PRESET = { '1': 'var(--c1)', '2': 'var(--c2)', '3': 'var(--c3)', '4': 'var(--c4)', '5': 'var(--c5)', '6': 'var(--c6)' };
+      let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true;
+      let view = { x: 0, y: 0, k: 1 };
+      const nodeEls = new Map();
 
-  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-  $('name').value = store.get('canvasCommentName') || '';
+      const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+      $('name').value = store.get('canvasCommentName') || '';
 
-  const md = (s) => DOMPurify.sanitize(marked.parse(s || '', { breaks: true }), { ADD_ATTR: ['target'] });
-  const colorOf = (c) => !c ? null : PRESET[c] || (/^#[0-9a-f]{3,8}$/i.test(c) ? c : null);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-  const label = (n) => {
-    const t = n.type === 'group' ? n.label : n.type === 'link' ? n.url : n.type === 'file' ? n.file : n.text;
-    return (String(t || 'card').replace(/[#*_`>\[\]]/g, '').trim().split('\n')[0] || 'card').slice(0, 48);
-  };
-  const ago = (iso) => {
-    const s = (Date.now() - new Date(iso)) / 1000;
-    if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-    if (s < 86400) return `${Math.floor(s / 3600)} h ago`; return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  };
+      const md = (s) => DOMPurify.sanitize(marked.parse(s || '', { breaks: true }), { ADD_ATTR: ['target'] });
+      const colorOf = (c) => !c ? null : PRESET[c] || (/^#[0-9a-f]{3,8}$/i.test(c) ? c : null);
+      const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const label = (n) => {
+        const t = n.type === 'group' ? n.label : n.type === 'link' ? n.url : n.type === 'file' ? n.file : n.text;
+        return (String(t || 'card').replace(/[#*_`>\[\]]/g, '').trim().split('\n')[0] || 'card').slice(0, 48);
+      };
+      const ago = (iso) => {
+        const s = (Date.now() - new Date(iso)) / 1000;
+        if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+        if (s < 86400) return `${Math.floor(s / 3600)} h ago`; return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      };
 
-  // A comment points at a canvas node or a board card; both answer to an id.
-  function item(nid) {
-    if (board) { for (const c of board.columns) { const k = c.cards.find((x) => x.id === nid); if (k) return k; } return null; }
-    return canvas.nodes.find((x) => x.id === nid) || null;
-  }
-  const itemLabel = (n) => board ? ((n.title || 'card').split('\n')[0].slice(0, 48)) : label(n);
-
-  function renderBoard() {
-    const box = document.createElement('div'); box.id = 'cols'; nodeEls.clear();
-    for (const c of board.columns) {
-      const col = document.createElement('section'); col.className = 'col';
-      const cc = colorOf(c.color); if (cc) { col.classList.add('colored'); col.style.setProperty('--nc', cc); }
-      col.innerHTML = `<h2><span>${esc(c.title || 'Untitled')}</span><span class="n">${c.cards.length}</span></h2>`;
-      const list = document.createElement('div'); list.className = 'cards';
-      if (!c.cards.length) list.innerHTML = '<p class="none">No cards</p>';
-      for (const k of c.cards) {
-        const el = document.createElement('div'); el.className = 'bcard'; el.dataset.node = k.id;
-        el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Comment on: ${itemLabel(k)}`);
-        const kc = colorOf(k.color); if (kc) { el.classList.add('colored'); el.style.setProperty('--nc', kc); }
-        const cl = Array.isArray(k.checklist) ? k.checklist : [];
-        const doneCount = cl.filter((i) => i.done).length;
-        const linkLabel = (l) => l.title || l.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
-        const links = (Array.isArray(k.links) ? k.links : []).filter((l) => /^https?:\/\//i.test(l.url));
-        el.innerHTML = `<div class="t">${esc(k.title || 'Untitled')}</div>` + (k.notes ? `<div class="md">${md(k.notes)}</div>` : '')
-          + (links.length ? `<div class="links">${links.map((l) => `<a href="${esc(l.url)}" title="${esc(l.url)}">${esc(linkLabel(l))}</a>`).join('')}</div>` : '')
-          + (cl.length ? `<ul class="cl" aria-label="Checklist, ${doneCount} of ${cl.length} done">${cl.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${esc(i.text)}</span></li>`).join('')}</ul><div class="prog">${doneCount}/${cl.length} done</div>` : '');
-        el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', (e) => e.stopPropagation()); });
-        el.addEventListener('click', () => select(k.id));
-        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k.id); } });
-        list.appendChild(el); nodeEls.set(k.id, { wrap: el, el });
+      // A comment points at a canvas node or a board card; both answer to an id.
+      function item(nid) {
+        if (board) { for (const c of board.columns) { const k = c.cards.find((x) => x.id === nid); if (k) return k; } return null; }
+        return canvas.nodes.find((x) => x.id === nid) || null;
       }
-      col.appendChild(list); box.appendChild(col);
-    }
-    stage.appendChild(box);
-    badges();
-  }
+      const itemLabel = (n) => board ? ((n.title || 'card').split('\n')[0].slice(0, 48)) : label(n);
 
-  function apply() { world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`; }
-
-  function bounds() {
-    const ns = canvas.nodes; if (!ns.length) return { x: 0, y: 0, w: 1, h: 1 };
-    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-    for (const n of ns) { x1 = Math.min(x1, n.x); y1 = Math.min(y1, n.y - (n.type === 'group' ? 30 : 0)); x2 = Math.max(x2, n.x + n.width); y2 = Math.max(y2, n.y + n.height); }
-    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-  }
-  function fit() {
-    const b = bounds(), r = stage.getBoundingClientRect(), pad = 48;
-    view.k = Math.min(1.5, Math.max(0.1, Math.min((r.width - pad * 2) / b.w, (r.height - pad * 2) / b.h)));
-    view.x = (r.width - b.w * view.k) / 2 - b.x * view.k;
-    view.y = (r.height - b.h * view.k) / 2 - b.y * view.k;
-    apply();
-  }
-  function zoomAt(f, cx, cy) {
-    const k = Math.min(4, Math.max(0.08, view.k * f)); f = k / view.k;
-    view.x = cx - (cx - view.x) * f; view.y = cy - (cy - view.y) * f; view.k = k; apply();
-  }
-
-  function anchor(n, side) {
-    const cx = n.x + n.width / 2, cy = n.y + n.height / 2;
-    return { top: [cx, n.y, 0, -1], bottom: [cx, n.y + n.height, 0, 1], left: [n.x, cy, -1, 0], right: [n.x + n.width, cy, 1, 0] }[side] || null;
-  }
-  function autoSide(a, b) {
-    const dx = (b.x + b.width / 2) - (a.x + a.width / 2), dy = (b.y + b.height / 2) - (a.y + a.height / 2);
-    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top');
-  }
-
-  function render() {
-    world.innerHTML = ''; nodeEls.clear();
-    const byId = new Map(canvas.nodes.map((n) => [n.id, n]));
-    const ordered = [...canvas.nodes].sort((a, b) => (a.type === 'group' ? 0 : 1) - (b.type === 'group' ? 0 : 1));
-    for (const n of ordered) {
-      const wrap = document.createElement('div');
-      wrap.className = 'nodewrap';
-      Object.assign(wrap.style, { left: n.x + 'px', top: n.y + 'px', width: n.width + 'px', height: n.height + 'px' });
-      const el = document.createElement('div');
-      el.className = 'node' + (n.type === 'group' ? ' group' : '');
-      Object.assign(el.style, { left: 0, top: 0, width: '100%', height: '100%' });
-      const col = colorOf(n.color); if (col) { el.classList.add('colored'); el.style.setProperty('--nc', col); }
-      if (n.type === 'text') el.innerHTML = `<div class="md">${md(n.text)}</div>`;
-      else if (n.type === 'link') el.innerHTML = `<div class="md"><p><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.url)}</a></p></div>`;
-      else if (n.type === 'file' && typeof n.dataUrl === 'string' && n.dataUrl.startsWith('data:image/')) el.innerHTML = `<img alt="${esc(n.file || 'image')}" src="${esc(n.dataUrl)}">`;
-      else if (n.type === 'file') el.innerHTML = `<div class="md"><p>📎 ${esc((n.file || '').split('/').pop())}</p></div>`;
-      else if (n.type === 'group') el.innerHTML = n.label ? `<div class="glabel">${esc(n.label)}</div>` : '';
-      if (n.type !== 'group') {
-        el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Comment on: ${label(n)}`);
-        el.dataset.node = n.id;
-        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.id); } });
+      function renderBoard() {
+        const box = document.createElement('div'); box.id = 'cols'; nodeEls.clear();
+        for (const c of board.columns) {
+          const col = document.createElement('section'); col.className = 'col';
+          const cc = colorOf(c.color); if (cc) { col.classList.add('colored'); col.style.setProperty('--nc', cc); }
+          col.innerHTML = `<h2><span>${esc(c.title || 'Untitled')}</span><span class="n">${c.cards.length}</span></h2>`;
+          const list = document.createElement('div'); list.className = 'cards';
+          if (!c.cards.length) list.innerHTML = '<p class="none">No cards</p>';
+          for (const k of c.cards) {
+            const el = document.createElement('div'); el.className = 'bcard'; el.dataset.node = k.id;
+            el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Comment on: ${itemLabel(k)}`);
+            const kc = colorOf(k.color); if (kc) { el.classList.add('colored'); el.style.setProperty('--nc', kc); }
+            const cl = Array.isArray(k.checklist) ? k.checklist : [];
+            const doneCount = cl.filter((i) => i.done).length;
+            const linkLabel = (l) => l.title || l.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+            const links = (Array.isArray(k.links) ? k.links : []).filter((l) => /^https?:\/\//i.test(l.url));
+            el.innerHTML = `<div class="t">${esc(k.title || 'Untitled')}</div>` + (k.notes ? `<div class="md">${md(k.notes)}</div>` : '')
+              + (links.length ? `<div class="links">${links.map((l) => `<a href="${esc(l.url)}" title="${esc(l.url)}">${esc(linkLabel(l))}</a>`).join('')}</div>` : '')
+              + (cl.length ? `<ul class="cl" aria-label="Checklist, ${doneCount} of ${cl.length} done">${cl.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${esc(i.text)}</span></li>`).join('')}</ul><div class="prog">${doneCount}/${cl.length} done</div>` : '');
+            el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', (e) => e.stopPropagation()); });
+            el.addEventListener('click', () => select(k.id));
+            el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k.id); } });
+            list.appendChild(el); nodeEls.set(k.id, { wrap: el, el });
+          }
+          col.appendChild(list); box.appendChild(col);
+        }
+        stage.appendChild(box);
+        badges();
       }
-      el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
-      wrap.appendChild(el); world.appendChild(wrap); nodeEls.set(n.id, { wrap, el });
-    }
-    const b = bounds(), svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg'); svg.classList.add('edges');
-    Object.assign(svg.style, { left: b.x + 'px', top: b.y + 'px' }); svg.setAttribute('width', b.w); svg.setAttribute('height', b.h);
-    svg.innerHTML = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted);stroke:none"/></marker></defs>`;
-    for (const e of canvas.edges) {
-      const a = byId.get(e.fromNode), c = byId.get(e.toNode); if (!a || !c) continue;
-      const p = anchor(a, e.fromSide || autoSide(a, c)), q = anchor(c, e.toSide || autoSide(c, a)); if (!p || !q) continue;
-      const d = Math.max(40, Math.hypot(q[0] - p[0], q[1] - p[1]) / 3);
-      const path = document.createElementNS(svgNS, 'path');
-      path.setAttribute('d', `M${p[0] - b.x},${p[1] - b.y} C${p[0] - b.x + p[2] * d},${p[1] - b.y + p[3] * d} ${q[0] - b.x + q[2] * d},${q[1] - b.y + q[3] * d} ${q[0] - b.x},${q[1] - b.y}`);
-      const col = colorOf(e.color); if (col) path.style.stroke = col;
-      if ((e.toEnd || 'arrow') === 'arrow') path.setAttribute('marker-end', 'url(#ar)');
-      if (e.fromEnd === 'arrow') path.setAttribute('marker-start', 'url(#ar)');
-      svg.appendChild(path);
-      if (e.label) {
-        const t = document.createElementNS(svgNS, 'text');
-        t.setAttribute('x', (p[0] + q[0]) / 2 - b.x); t.setAttribute('y', (p[1] + q[1]) / 2 - b.y - 6); t.setAttribute('text-anchor', 'middle');
-        t.textContent = e.label; svg.appendChild(t);
+
+      function apply() { world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`; }
+
+      function bounds() {
+        const ns = canvas.nodes; if (!ns.length) return { x: 0, y: 0, w: 1, h: 1 };
+        let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+        for (const n of ns) { x1 = Math.min(x1, n.x); y1 = Math.min(y1, n.y - (n.type === 'group' ? 30 : 0)); x2 = Math.max(x2, n.x + n.width); y2 = Math.max(y2, n.y + n.height); }
+        return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
       }
-    }
-    world.prepend(svg);
-    badges();
-  }
+      function fit() {
+        const b = bounds(), r = stage.getBoundingClientRect(), pad = 48;
+        view.k = Math.min(1.5, Math.max(0.1, Math.min((r.width - pad * 2) / b.w, (r.height - pad * 2) / b.h)));
+        view.x = (r.width - b.w * view.k) / 2 - b.x * view.k;
+        view.y = (r.height - b.h * view.k) / 2 - b.y * view.k;
+        apply();
+      }
+      function zoomAt(f, cx, cy) {
+        const k = Math.min(4, Math.max(0.08, view.k * f)); f = k / view.k;
+        view.x = cx - (cx - view.x) * f; view.y = cy - (cy - view.y) * f; view.k = k; apply();
+      }
 
-  function badges() {
-    stage.querySelectorAll('.badge').forEach((b) => b.remove());
-    const counts = {}; for (const c of comments) if (c.nodeId) counts[c.nodeId] = (counts[c.nodeId] || 0) + 1;
-    for (const [nid, n] of Object.entries(counts)) {
-      const e = nodeEls.get(nid); if (!e) continue;
-      const b = document.createElement('span'); b.className = 'badge'; b.textContent = n; b.setAttribute('aria-label', `${n} comments`);
-      e.wrap.appendChild(b);
-    }
-  }
+      function anchor(n, side) {
+        const cx = n.x + n.width / 2, cy = n.y + n.height / 2;
+        return { top: [cx, n.y, 0, -1], bottom: [cx, n.y + n.height, 0, 1], left: [n.x, cy, -1, 0], right: [n.x + n.width, cy, 1, 0] }[side] || null;
+      }
+      function autoSide(a, b) {
+        const dx = (b.x + b.width / 2) - (a.x + a.width / 2), dy = (b.y + b.height / 2) - (a.y + a.height / 2);
+        return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top');
+      }
 
-  function select(nid) {
-    selected = nid; filterNode = nid;
-    nodeEls.forEach(({ el }, k) => el.classList.toggle('selected', k === nid));
-    const n = nid && item(nid);
-    $('chip').classList.toggle('show', !!nid); $('hint').hidden = !!nid;
-    $('chiptext').textContent = nid && n ? `On card: ${itemLabel(n)}` : '';
-    $('panel').classList.add('open');
-    if (nid && commentsEnabled) $('text').focus({ preventScroll: true });
-    list();
-  }
-  $('chipx').onclick = () => select(null);
-  $('filter').onclick = () => { filterNode = null; list(); };
+      function render() {
+        world.innerHTML = ''; nodeEls.clear();
+        const byId = new Map(canvas.nodes.map((n) => [n.id, n]));
+        const ordered = [...canvas.nodes].sort((a, b) => (a.type === 'group' ? 0 : 1) - (b.type === 'group' ? 0 : 1));
+        for (const n of ordered) {
+          const wrap = document.createElement('div');
+          wrap.className = 'nodewrap';
+          Object.assign(wrap.style, { left: n.x + 'px', top: n.y + 'px', width: n.width + 'px', height: n.height + 'px' });
+          const el = document.createElement('div');
+          el.className = 'node' + (n.type === 'group' ? ' group' : '');
+          Object.assign(el.style, { left: 0, top: 0, width: '100%', height: '100%' });
+          const col = colorOf(n.color); if (col) { el.classList.add('colored'); el.style.setProperty('--nc', col); }
+          if (n.type === 'text') el.innerHTML = `<div class="md">${md(n.text)}</div>`;
+          else if (n.type === 'link') el.innerHTML = `<div class="md"><p><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.url)}</a></p></div>`;
+          else if (n.type === 'file' && typeof n.dataUrl === 'string' && n.dataUrl.startsWith('data:image/')) el.innerHTML = `<img alt="${esc(n.file || 'image')}" src="${esc(n.dataUrl)}">`;
+          else if (n.type === 'file') el.innerHTML = `<div class="md"><p>📎 ${esc((n.file || '').split('/').pop())}</p></div>`;
+          else if (n.type === 'group') el.innerHTML = n.label ? `<div class="glabel">${esc(n.label)}</div>` : '';
+          if (n.type !== 'group') {
+            el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Comment on: ${label(n)}`);
+            el.dataset.node = n.id;
+            el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.id); } });
+          }
+          el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+          wrap.appendChild(el); world.appendChild(wrap); nodeEls.set(n.id, { wrap, el });
+        }
+        const b = bounds(), svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg'); svg.classList.add('edges');
+        Object.assign(svg.style, { left: b.x + 'px', top: b.y + 'px' }); svg.setAttribute('width', b.w); svg.setAttribute('height', b.h);
+        svg.innerHTML = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted);stroke:none"/></marker></defs>`;
+        for (const e of canvas.edges) {
+          const a = byId.get(e.fromNode), c = byId.get(e.toNode); if (!a || !c) continue;
+          const p = anchor(a, e.fromSide || autoSide(a, c)), q = anchor(c, e.toSide || autoSide(c, a)); if (!p || !q) continue;
+          const d = Math.max(40, Math.hypot(q[0] - p[0], q[1] - p[1]) / 3);
+          const path = document.createElementNS(svgNS, 'path');
+          path.setAttribute('d', `M${p[0] - b.x},${p[1] - b.y} C${p[0] - b.x + p[2] * d},${p[1] - b.y + p[3] * d} ${q[0] - b.x + q[2] * d},${q[1] - b.y + q[3] * d} ${q[0] - b.x},${q[1] - b.y}`);
+          const col = colorOf(e.color); if (col) path.style.stroke = col;
+          if ((e.toEnd || 'arrow') === 'arrow') path.setAttribute('marker-end', 'url(#ar)');
+          if (e.fromEnd === 'arrow') path.setAttribute('marker-start', 'url(#ar)');
+          svg.appendChild(path);
+          if (e.label) {
+            const t = document.createElementNS(svgNS, 'text');
+            t.setAttribute('x', (p[0] + q[0]) / 2 - b.x); t.setAttribute('y', (p[1] + q[1]) / 2 - b.y - 6); t.setAttribute('text-anchor', 'middle');
+            t.textContent = e.label; svg.appendChild(t);
+          }
+        }
+        world.prepend(svg);
+        badges();
+      }
 
-  function list() {
-    const shown = filterNode ? comments.filter((c) => c.nodeId === filterNode) : comments;
-    $('ccount').textContent = `Comments (${comments.length})`;
-    $('filter').hidden = !filterNode;
-    $('toggle').textContent = `Comments (${comments.length})`;
-    const box = $('list');
-    if (!shown.length) { box.innerHTML = `<p class="empty">${filterNode ? 'No comments on this card yet.' : 'No comments yet.'}</p>`; return; }
-    box.innerHTML = shown.map((c) => {
-      const n = c.nodeId && item(c.nodeId);
-      return `<div class="c"><span class="who">${esc(c.name)}</span><span class="when">${esc(ago(c.createdAt))}</span>`
-        + (n ? `<br><button type="button" class="on" data-node="${esc(n.id)}">On: ${esc(itemLabel(n))}</button>` : '')
-        + `<div class="txt">${esc(c.text)}</div></div>`;
-    }).join('');
-    box.querySelectorAll('.on').forEach((b) => b.onclick = () => focusNode(b.dataset.node));
-    if (!filterNode) box.scrollTop = box.scrollHeight;
-  }
+      function badges() {
+        stage.querySelectorAll('.badge').forEach((b) => b.remove());
+        const counts = {}; for (const c of comments) if (c.nodeId) counts[c.nodeId] = (counts[c.nodeId] || 0) + 1;
+        for (const [nid, n] of Object.entries(counts)) {
+          const e = nodeEls.get(nid); if (!e) continue;
+          const b = document.createElement('span'); b.className = 'badge'; b.textContent = n; b.setAttribute('aria-label', `${n} comments`);
+          e.wrap.appendChild(b);
+        }
+      }
 
-  function focusNode(nid) {
-    if (board) { const e = nodeEls.get(nid); if (e) e.el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); select(nid); return; }
-    const n = canvas.nodes.find((x) => x.id === nid); if (!n) return;
-    const r = stage.getBoundingClientRect();
-    view.k = Math.max(view.k, 0.8);
-    view.x = r.width / 2 - (n.x + n.width / 2) * view.k; view.y = r.height / 2 - (n.y + n.height / 2) * view.k;
-    apply(); select(nid);
-  }
+      function select(nid) {
+        selected = nid; filterNode = nid;
+        nodeEls.forEach(({ el }, k) => el.classList.toggle('selected', k === nid));
+        const n = nid && item(nid);
+        $('chip').classList.toggle('show', !!nid); $('hint').hidden = !!nid;
+        $('chiptext').textContent = nid && n ? `On card: ${itemLabel(n)}` : '';
+        $('panel').classList.add('open');
+        if (nid && commentsEnabled) $('text').focus({ preventScroll: true });
+        list();
+      }
+      $('chipx').onclick = () => select(null);
+      $('filter').onclick = () => { filterNode = null; list(); };
 
-  // Pan, zoom, and card clicks
-  const pts = new Map(); let start = null, pinch = null, moved = false;
-  stage.addEventListener('pointerdown', (e) => {
-    if (board || e.target.closest('#zoom, a')) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false;
-    if (pts.size === 1) start = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: view.k }; }
-  });
-  stage.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId)) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 2 && pinch) {
-      const [a, b] = [...pts.values()], r = stage.getBoundingClientRect();
-      zoomAt((pinch.k * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d) / view.k, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); moved = true; return;
-    }
-    if (!start) return;
-    const dx = e.clientX - start.x, dy = e.clientY - start.y;
-    if (!moved && Math.hypot(dx, dy) < 5) return;
-    if (!moved) { moved = true; stage.setPointerCapture(e.pointerId); stage.classList.add('dragging'); }
-    view.x = start.vx + dx; view.y = start.vy + dy; apply();
-  });
-  const end = (e) => {
-    const wasMove = moved; pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
-    if (!pts.size) { start = null; stage.classList.remove('dragging'); }
-    if (!wasMove && e.type === 'pointerup') {
-      const card = e.target.closest('.node[data-node]');
-      if (card) select(card.dataset.node); else if (e.target === stage || e.target === world) select(null);
-    }
-  };
-  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
-  stage.addEventListener('wheel', (e) => {
-    if (board) return;
-    e.preventDefault(); const r = stage.getBoundingClientRect();
-    if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
-    else { view.x -= e.deltaX; view.y -= e.deltaY; apply(); }
-  }, { passive: false });
-  $('zin').onclick = () => { const r = stage.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); };
-  $('zout').onclick = () => { const r = stage.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); };
-  $('zfit').onclick = fit;
-  $('toggle').onclick = () => $('panel').classList.toggle('open');
+      function list() {
+        const shown = filterNode ? comments.filter((c) => c.nodeId === filterNode) : comments;
+        $('ccount').textContent = `Comments (${comments.length})`;
+        $('filter').hidden = !filterNode;
+        $('toggle').textContent = `Comments (${comments.length})`;
+        const box = $('list');
+        if (!shown.length) { box.innerHTML = `<p class="empty">${filterNode ? 'No comments on this card yet.' : 'No comments yet.'}</p>`; return; }
+        box.innerHTML = shown.map((c) => {
+          const n = c.nodeId && item(c.nodeId);
+          return `<div class="c"><span class="who">${esc(c.name)}</span><span class="when">${esc(ago(c.createdAt))}</span>`
+            + (n ? `<br><button type="button" class="on" data-node="${esc(n.id)}">On: ${esc(itemLabel(n))}</button>` : '')
+            + `<div class="txt">${esc(c.text)}</div></div>`;
+        }).join('');
+        box.querySelectorAll('.on').forEach((b) => b.onclick = () => focusNode(b.dataset.node));
+        if (!filterNode) box.scrollTop = box.scrollHeight;
+      }
 
-  async function loadComments() {
-    try {
-      const r = await fetch(`/api/canvases/${encodeURIComponent(id)}/comments`, { cache: 'no-store' });
-      if (r.ok) { comments = (await r.json()).comments || []; list(); badges(); }
-    } catch {}
-  }
+      function focusNode(nid) {
+        if (board) { const e = nodeEls.get(nid); if (e) e.el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); select(nid); return; }
+        const n = canvas.nodes.find((x) => x.id === nid); if (!n) return;
+        const r = stage.getBoundingClientRect();
+        view.k = Math.max(view.k, 0.8);
+        view.x = r.width / 2 - (n.x + n.width / 2) * view.k; view.y = r.height / 2 - (n.y + n.height / 2) * view.k;
+        apply(); select(nid);
+      }
 
-  $('form').addEventListener('submit', async (e) => {
-    e.preventDefault(); $('err').textContent = '';
-    const name = $('name').value.trim(), text = $('text').value.trim();
-    if (!name || !text) { $('err').textContent = 'Add your name and a comment.'; return; }
-    store.set('canvasCommentName', name);
-    $('send').disabled = true;
-    try {
-      const r = await fetch(`/api/canvases/${encodeURIComponent(id)}/comments`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text, nodeId: selected }),
+      // Pan, zoom, and card clicks
+      const pts = new Map(); let start = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', (e) => {
+        if (board || e.target.closest('#zoom, a')) return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false;
+        if (pts.size === 1) start = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: view.k }; }
       });
-      const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.error || 'Could not post the comment.');
-      comments.push(body); $('text').value = ''; list(); badges();
-    } catch (err) { $('err').textContent = err.message; }
-    finally { $('send').disabled = false; }
-  });
+      stage.addEventListener('pointermove', (e) => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 2 && pinch) {
+          const [a, b] = [...pts.values()], r = stage.getBoundingClientRect();
+          zoomAt((pinch.k * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d) / view.k, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); moved = true; return;
+        }
+        if (!start) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        if (!moved) { moved = true; stage.setPointerCapture(e.pointerId); stage.classList.add('dragging'); }
+        view.x = start.vx + dx; view.y = start.vy + dy; apply();
+      });
+      const end = (e) => {
+        const wasMove = moved; pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+        if (!pts.size) { start = null; stage.classList.remove('dragging'); }
+        if (!wasMove && e.type === 'pointerup') {
+          const card = e.target.closest('.node[data-node]');
+          if (card) select(card.dataset.node); else if (e.target === stage || e.target === world) select(null);
+        }
+      };
+      stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+      stage.addEventListener('wheel', (e) => {
+        if (board) return;
+        e.preventDefault(); const r = stage.getBoundingClientRect();
+        if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+        else { view.x -= e.deltaX; view.y -= e.deltaY; apply(); }
+      }, { passive: false });
+      $('zin').onclick = () => { const r = stage.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); };
+      $('zout').onclick = () => { const r = stage.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); };
+      $('zfit').onclick = fit;
+      $('toggle').onclick = () => $('panel').classList.toggle('open');
 
-  async function load() {
-    try {
-      const r = await fetch(`/api/canvases/${encodeURIComponent(id)}`, { cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status === 404 ? 'This canvas is not shared, or the link is wrong.' : 'Could not load the canvas.');
-      const data = await r.json();
-      commentsEnabled = data.commentsEnabled;
-      if (data.kind === 'board' && data.board) { board = data.board; document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
-      else canvas = data.canvas;
-      document.title = data.title; $('title').textContent = data.title;
-      $('updated').textContent = `Updated ${new Date(data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-      if (!commentsEnabled) { $('form').innerHTML = `<p class="note">Comments are turned off for this ${board ? 'board' : 'canvas'}.</p>`; }
-      $('msg').remove();
-      if (board) renderBoard(); else { render(); fit(); }
-      loadComments();
-      setInterval(() => { if (!document.hidden) loadComments(); }, 30000);
-    } catch (err) { $('msg').textContent = err.message; $('title').textContent = 'Shared canvas'; }
-  }
-  window.addEventListener('resize', () => canvas && apply());
-  stage.addEventListener('click', (e) => { if (board && (e.target === stage || e.target.id === 'cols')) select(null); });
-  load();
-})();
-</script>
+      async function loadComments() {
+        try {
+          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}/comments`, { cache: 'no-store' });
+          if (r.ok) { comments = (await r.json()).comments || []; list(); badges(); }
+        } catch { }
+      }
+
+      $('form').addEventListener('submit', async (e) => {
+        e.preventDefault(); $('err').textContent = '';
+        const name = $('name').value.trim(), text = $('text').value.trim();
+        if (!name || !text) { $('err').textContent = 'Add your name and a comment.'; return; }
+        store.set('canvasCommentName', name);
+        $('send').disabled = true;
+        try {
+          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}/comments`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text, nodeId: selected }),
+          });
+          const body = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(body.error || 'Could not post the comment.');
+          comments.push(body); $('text').value = ''; list(); badges();
+        } catch (err) { $('err').textContent = err.message; }
+        finally { $('send').disabled = false; }
+      });
+
+      async function load() {
+        try {
+          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}`, { cache: 'no-store' });
+          if (!r.ok) throw new Error(r.status === 404 ? 'This canvas is not shared, or the link is wrong.' : 'Could not load the canvas.');
+          const data = await r.json();
+          commentsEnabled = data.commentsEnabled;
+          if (data.kind === 'board' && data.board) { board = data.board; document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
+          else canvas = data.canvas;
+          document.title = data.title; $('title').textContent = data.title;
+          $('updated').textContent = `Updated ${new Date(data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+          if (!commentsEnabled) { $('form').innerHTML = `<p class="note">Comments are turned off for this ${board ? 'board' : 'canvas'}.</p>`; }
+          $('msg').remove();
+          if (board) renderBoard(); else { render(); fit(); }
+          loadComments();
+          setInterval(() => { if (!document.hidden) loadComments(); }, 30000);
+        } catch (err) { $('msg').textContent = err.message; $('title').textContent = 'Shared canvas'; }
+      }
+      window.addEventListener('resize', () => canvas && apply());
+      stage.addEventListener('click', (e) => { if (board && (e.target === stage || e.target.id === 'cols')) select(null); });
+      load();
+    })();
+  </script>
 </body>
+
 </html>
