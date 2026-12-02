@@ -96,6 +96,9 @@ body.board #zoom, body.board #world { display: none; }
 .bcard .cl li::before { content: '☐'; color: var(--muted); }
 .bcard .cl li.done { color: var(--muted); } .bcard .cl li.done span { text-decoration: line-through; }
 .bcard .cl li.done::before { content: '☑'; color: var(--c4); }
+.bcard .links { margin-top: 6px; display: grid; gap: 2px; font-size: 13px; }
+.bcard .links a { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcard .links a::before { content: '🔗 '; }
 .bcard .prog { margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { #cols { padding: 12px; } .col { width: min(280px, calc(100vw - 48px)); max-height: none; } }
 #msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; }
@@ -181,7 +184,10 @@ body.board #zoom, body.board #world { display: none; }
         const kc = colorOf(k.color); if (kc) { el.classList.add('colored'); el.style.setProperty('--nc', kc); }
         const cl = Array.isArray(k.checklist) ? k.checklist : [];
         const doneCount = cl.filter((i) => i.done).length;
+        const linkLabel = (l) => l.title || l.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+        const links = (Array.isArray(k.links) ? k.links : []).filter((l) => /^https?:\/\//i.test(l.url));
         el.innerHTML = `<div class="t">${esc(k.title || 'Untitled')}</div>` + (k.notes ? `<div class="md">${md(k.notes)}</div>` : '')
+          + (links.length ? `<div class="links">${links.map((l) => `<a href="${esc(l.url)}" title="${esc(l.url)}">${esc(linkLabel(l))}</a>`).join('')}</div>` : '')
           + (cl.length ? `<ul class="cl" aria-label="Checklist, ${doneCount} of ${cl.length} done">${cl.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${esc(i.text)}</span></li>`).join('')}</ul><div class="prog">${doneCount}/${cl.length} done</div>` : '');
         el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', (e) => e.stopPropagation()); });
         el.addEventListener('click', () => select(k.id));
