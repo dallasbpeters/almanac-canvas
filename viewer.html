@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Shared canvas</title>
+<title>Shared</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
@@ -27,7 +27,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
-body { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr; height: 100dvh; overflow: hidden; }
+body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; height: 100dvh; overflow: hidden; }
 header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
 header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
@@ -76,9 +76,25 @@ form textarea { min-height: 72px; resize: vertical; }
 .note { font-size: 12px; color: var(--muted); }
 .err { color: var(--c1); font-size: 12px; }
 #toggle { display: none; }
+body.board #stage { overflow: auto; cursor: auto; touch-action: auto; background-image: none; }
+body.board #zoom, body.board #world { display: none; }
+#cols { display: flex; align-items: flex-start; gap: 14px; padding: 16px; min-height: 100%; width: max-content; }
+.col { width: 280px; flex: none; background: color-mix(in srgb, var(--text) 4%, var(--bg)); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; max-height: calc(100dvh - 90px); }
+.col.colored { border-top: 3px solid var(--nc); }
+.col h2 { margin: 0; padding: 10px 12px 6px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
+.col h2 .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.col .cards { overflow: auto; padding: 4px 10px 10px; display: grid; gap: 8px; }
+.col .none { color: var(--muted); font-size: 12px; padding: 4px 2px 8px; }
+.bcard { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px; cursor: pointer; text-align: left; }
+.bcard.colored { border-left: 4px solid var(--nc); }
+.bcard.selected { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bcard .t { font-weight: 600; overflow-wrap: anywhere; }
+.bcard .md { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.bcard .badge { top: -8px; right: -8px; }
+@media (max-width: 760px) { #cols { padding: 12px; } .col { width: min(280px, calc(100vw - 48px)); max-height: none; } }
 #msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; }
 @media (max-width: 760px) {
-  body { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   aside { border-left: 0; border-top: 1px solid var(--line); max-height: 55dvh; display: none; }
   aside.open { display: flex; }
   #toggle { display: inline-block; }
@@ -118,7 +134,7 @@ form textarea { min-height: 72px; resize: vertical; }
   const $ = (s) => document.getElementById(s);
   const stage = $('stage'), world = $('world');
   const PRESET = { '1': 'var(--c1)', '2': 'var(--c2)', '3': 'var(--c3)', '4': 'var(--c4)', '5': 'var(--c5)', '6': 'var(--c6)' };
-  let canvas = null, comments = [], selected = null, filterNode = null, commentsEnabled = true;
+  let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true;
   let view = { x: 0, y: 0, k: 1 };
   const nodeEls = new Map();
 
@@ -137,6 +153,37 @@ form textarea { min-height: 72px; resize: vertical; }
     if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`;
     if (s < 86400) return `${Math.floor(s / 3600)} h ago`; return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   };
+
+  // A comment points at a canvas node or a board card; both answer to an id.
+  function item(nid) {
+    if (board) { for (const c of board.columns) { const k = c.cards.find((x) => x.id === nid); if (k) return k; } return null; }
+    return canvas.nodes.find((x) => x.id === nid) || null;
+  }
+  const itemLabel = (n) => board ? ((n.title || 'card').split('\n')[0].slice(0, 48)) : label(n);
+
+  function renderBoard() {
+    const box = document.createElement('div'); box.id = 'cols'; nodeEls.clear();
+    for (const c of board.columns) {
+      const col = document.createElement('section'); col.className = 'col';
+      const cc = colorOf(c.color); if (cc) { col.classList.add('colored'); col.style.setProperty('--nc', cc); }
+      col.innerHTML = `<h2><span>${esc(c.title || 'Untitled')}</span><span class="n">${c.cards.length}</span></h2>`;
+      const list = document.createElement('div'); list.className = 'cards';
+      if (!c.cards.length) list.innerHTML = '<p class="none">No cards</p>';
+      for (const k of c.cards) {
+        const el = document.createElement('div'); el.className = 'bcard'; el.dataset.node = k.id;
+        el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Comment on: ${itemLabel(k)}`);
+        const kc = colorOf(k.color); if (kc) { el.classList.add('colored'); el.style.setProperty('--nc', kc); }
+        el.innerHTML = `<div class="t">${esc(k.title || 'Untitled')}</div>` + (k.notes ? `<div class="md">${md(k.notes)}</div>` : '');
+        el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', (e) => e.stopPropagation()); });
+        el.addEventListener('click', () => select(k.id));
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k.id); } });
+        list.appendChild(el); nodeEls.set(k.id, { wrap: el, el });
+      }
+      col.appendChild(list); box.appendChild(col);
+    }
+    stage.appendChild(box);
+    badges();
+  }
 
   function apply() { world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`; }
 
@@ -217,7 +264,7 @@ form textarea { min-height: 72px; resize: vertical; }
   }
 
   function badges() {
-    world.querySelectorAll('.badge').forEach((b) => b.remove());
+    stage.querySelectorAll('.badge').forEach((b) => b.remove());
     const counts = {}; for (const c of comments) if (c.nodeId) counts[c.nodeId] = (counts[c.nodeId] || 0) + 1;
     for (const [nid, n] of Object.entries(counts)) {
       const e = nodeEls.get(nid); if (!e) continue;
@@ -229,9 +276,9 @@ form textarea { min-height: 72px; resize: vertical; }
   function select(nid) {
     selected = nid; filterNode = nid;
     nodeEls.forEach(({ el }, k) => el.classList.toggle('selected', k === nid));
-    const n = canvas.nodes.find((x) => x.id === nid);
+    const n = nid && item(nid);
     $('chip').classList.toggle('show', !!nid); $('hint').hidden = !!nid;
-    $('chiptext').textContent = nid ? `On card: ${label(n)}` : '';
+    $('chiptext').textContent = nid && n ? `On card: ${itemLabel(n)}` : '';
     $('panel').classList.add('open');
     if (nid && commentsEnabled) $('text').focus({ preventScroll: true });
     list();
@@ -247,9 +294,9 @@ form textarea { min-height: 72px; resize: vertical; }
     const box = $('list');
     if (!shown.length) { box.innerHTML = `<p class="empty">${filterNode ? 'No comments on this card yet.' : 'No comments yet.'}</p>`; return; }
     box.innerHTML = shown.map((c) => {
-      const n = c.nodeId && canvas.nodes.find((x) => x.id === c.nodeId);
+      const n = c.nodeId && item(c.nodeId);
       return `<div class="c"><span class="who">${esc(c.name)}</span><span class="when">${esc(ago(c.createdAt))}</span>`
-        + (n ? `<br><button type="button" class="on" data-node="${esc(n.id)}">On: ${esc(label(n))}</button>` : '')
+        + (n ? `<br><button type="button" class="on" data-node="${esc(n.id)}">On: ${esc(itemLabel(n))}</button>` : '')
         + `<div class="txt">${esc(c.text)}</div></div>`;
     }).join('');
     box.querySelectorAll('.on').forEach((b) => b.onclick = () => focusNode(b.dataset.node));
@@ -257,6 +304,7 @@ form textarea { min-height: 72px; resize: vertical; }
   }
 
   function focusNode(nid) {
+    if (board) { const e = nodeEls.get(nid); if (e) e.el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); select(nid); return; }
     const n = canvas.nodes.find((x) => x.id === nid); if (!n) return;
     const r = stage.getBoundingClientRect();
     view.k = Math.max(view.k, 0.8);
@@ -267,7 +315,7 @@ form textarea { min-height: 72px; resize: vertical; }
   // Pan, zoom, and card clicks
   const pts = new Map(); let start = null, pinch = null, moved = false;
   stage.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#zoom, a')) return;
+    if (board || e.target.closest('#zoom, a')) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false;
     if (pts.size === 1) start = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: view.k }; }
@@ -295,6 +343,7 @@ form textarea { min-height: 72px; resize: vertical; }
   };
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
   stage.addEventListener('wheel', (e) => {
+    if (board) return;
     e.preventDefault(); const r = stage.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
     else { view.x -= e.deltaX; view.y -= e.deltaY; apply(); }
@@ -333,15 +382,20 @@ form textarea { min-height: 72px; resize: vertical; }
       const r = await fetch(`/api/canvases/${encodeURIComponent(id)}`, { cache: 'no-store' });
       if (!r.ok) throw new Error(r.status === 404 ? 'This canvas is not shared, or the link is wrong.' : 'Could not load the canvas.');
       const data = await r.json();
-      canvas = data.canvas; commentsEnabled = data.commentsEnabled;
+      commentsEnabled = data.commentsEnabled;
+      if (data.kind === 'board' && data.board) { board = data.board; document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
+      else canvas = data.canvas;
       document.title = data.title; $('title').textContent = data.title;
       $('updated').textContent = `Updated ${new Date(data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-      if (!commentsEnabled) { $('form').innerHTML = '<p class="note">Comments are turned off for this canvas.</p>'; }
-      $('msg').remove(); render(); fit(); loadComments();
+      if (!commentsEnabled) { $('form').innerHTML = `<p class="note">Comments are turned off for this ${board ? 'board' : 'canvas'}.</p>`; }
+      $('msg').remove();
+      if (board) renderBoard(); else { render(); fit(); }
+      loadComments();
       setInterval(() => { if (!document.hidden) loadComments(); }, 30000);
     } catch (err) { $('msg').textContent = err.message; $('title').textContent = 'Shared canvas'; }
   }
   window.addEventListener('resize', () => canvas && apply());
+  stage.addEventListener('click', (e) => { if (board && (e.target === stage || e.target.id === 'cols')) select(null); });
   load();
 })();
 </script>

@@ -1,5 +1,5 @@
 import { validId, isOwner, baseUrl, send, readJson, getCanvas, saveCanvas, deleteCanvas } from '../../lib/store.js';
-import { cleanCanvas, cleanTitle } from '../../lib/validate.js';
+import { cleanCanvas, cleanBoard, cleanTitle } from '../../lib/validate.js';
 
 export default async function handler(req, res) {
   const { id } = req.query;
@@ -8,15 +8,22 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const rec = await getCanvas(id);
       if (!rec) return send(res, 404, { error: 'Not found' });
-      const { id: rid, title, canvas, commentsEnabled, updatedAt } = rec;
-      return send(res, 200, { id: rid, title, canvas, commentsEnabled, updatedAt });
+      const { id: rid, title, canvas, board, commentsEnabled, updatedAt } = rec;
+      return send(res, 200, { id: rid, kind: rec.kind || 'canvas', title, canvas, board, commentsEnabled, updatedAt });
     }
     if (!isOwner(req)) return send(res, 401, { error: 'Unauthorized' });
     if (req.method === 'PUT') {
       const rec = await getCanvas(id);
       if (!rec) return send(res, 404, { error: 'Not found' });
       const body = await readJson(req);
-      if (body.canvas !== undefined) {
+      if (body.board !== undefined) {
+        const board = cleanBoard(body.board);
+        if (!board) return send(res, 400, { error: 'board must have a columns array of cards' });
+        rec.kind = 'board';
+        rec.board = board;
+        delete rec.canvas;
+      }
+      if (body.canvas !== undefined && body.board === undefined) {
         const canvas = cleanCanvas(body.canvas);
         if (!canvas) return send(res, 400, { error: 'canvas must have nodes and edges arrays' });
         rec.canvas = canvas;

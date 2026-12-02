@@ -1,18 +1,22 @@
 import { newId, isOwner, baseUrl, send, readJson, saveCanvas } from '../../lib/store.js';
-import { cleanCanvas, cleanTitle } from '../../lib/validate.js';
+import { cleanCanvas, cleanBoard, cleanTitle } from '../../lib/validate.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
   if (!isOwner(req)) return send(res, 401, { error: 'Unauthorized' });
   try {
     const body = await readJson(req);
-    const canvas = cleanCanvas(body.canvas);
-    if (!canvas) return send(res, 400, { error: 'canvas must have nodes and edges arrays' });
+    // A board (columns of cards) or a canvas (nodes and edges).
+    const board = body.board !== undefined ? cleanBoard(body.board) : null;
+    const canvas = board ? null : cleanCanvas(body.canvas);
+    if (body.board !== undefined && !board) return send(res, 400, { error: 'board must have a columns array of cards' });
+    if (!board && !canvas) return send(res, 400, { error: 'canvas must have nodes and edges arrays' });
     const now = new Date().toISOString();
     const record = {
       id: newId(),
+      kind: board ? 'board' : 'canvas',
       title: cleanTitle(body.title),
-      canvas,
+      ...(board ? { board } : { canvas }),
       commentsEnabled: body.commentsEnabled !== false,
       createdAt: now,
       updatedAt: now,
