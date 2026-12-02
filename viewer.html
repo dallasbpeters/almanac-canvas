@@ -49,7 +49,7 @@
       --surface: oklch(23.436% 0.00247 248.181);
       --text: oklch(96.442% 0.01311 106.778);
       --muted: oklch(67.046% 0.01292 106.841);
-      --line: oklch(32.328% 0.00861 106.945);
+      --line: oklch(23.478% 0.00414 264.539);
       --accent: oklch(52.422% 0.22608 261.465);
       --accent-text: oklch(15.479% 0.00212 286.034);
       --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .3);
@@ -687,7 +687,7 @@
       const stage = $('stage'), world = $('world');
       const PRESET = { '1': 'var(--c1)', '2': 'var(--c2)', '3': 'var(--c3)', '4': 'var(--c4)', '5': 'var(--c5)', '6': 'var(--c6)' };
       let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true;
-      let view = { x: 0, y: 0, k: 1 };
+      const view = { x: 0, y: 0, k: 1 };
       const nodeEls = new Map();
 
       const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
@@ -698,7 +698,7 @@
       const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
       const label = (n) => {
         const t = n.type === 'group' ? n.label : n.type === 'link' ? n.url : n.type === 'file' ? n.file : n.text;
-        return (String(t || 'card').replace(/[#*_`>\[\]]/g, '').trim().split('\n')[0] || 'card').slice(0, 48);
+        return (String(t || 'card').replace(/[#*_`>[\]]/g, '').trim().split('\n')[0] || 'card').slice(0, 48);
       };
       const ago = (iso) => {
         const s = (Date.now() - new Date(iso)) / 1000;
@@ -779,9 +779,9 @@
         for (const n of ordered) {
           const wrap = document.createElement('div');
           wrap.className = 'nodewrap';
-          Object.assign(wrap.style, { left: n.x + 'px', top: n.y + 'px', width: n.width + 'px', height: n.height + 'px' });
+          Object.assign(wrap.style, { left: `${n.x}px`, top: `${n.y}px`, width: `${n.width}px`, height: `${n.height}px` });
           const el = document.createElement('div');
-          el.className = 'node' + (n.type === 'group' ? ' group' : '');
+          el.className = `node${n.type === 'group' ? ' group' : ''}`;
           Object.assign(el.style, { left: 0, top: 0, width: '100%', height: '100%' });
           const col = colorOf(n.color); if (col) { el.classList.add('colored'); el.style.setProperty('--nc', col); }
           if (n.type === 'text') el.innerHTML = `<div class="md">${md(n.text)}</div>`;
@@ -799,7 +799,7 @@
         }
         const b = bounds(), svgNS = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(svgNS, 'svg'); svg.classList.add('edges');
-        Object.assign(svg.style, { left: b.x + 'px', top: b.y + 'px' }); svg.setAttribute('width', b.w); svg.setAttribute('height', b.h);
+        Object.assign(svg.style, { left: `${b.x}px`, top: `${b.y}px` }); svg.setAttribute('width', b.w); svg.setAttribute('height', b.h);
         svg.innerHTML = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted);stroke:none"/></marker></defs>`;
         for (const e of canvas.edges) {
           const a = byId.get(e.fromNode), c = byId.get(e.toNode); if (!a || !c) continue;
@@ -822,7 +822,7 @@
       }
 
       function badges() {
-        stage.querySelectorAll('.badge').forEach((b) => b.remove());
+        for (const b of stage.querySelectorAll('.badge')) b.remove();
         const counts = {}; for (const c of comments) if (c.nodeId) counts[c.nodeId] = (counts[c.nodeId] || 0) + 1;
         for (const [nid, n] of Object.entries(counts)) {
           const e = nodeEls.get(nid); if (!e) continue;
@@ -833,7 +833,7 @@
 
       function select(nid) {
         selected = nid; filterNode = nid;
-        nodeEls.forEach(({ el }, k) => el.classList.toggle('selected', k === nid));
+        for (const [k, { el }] of nodeEls) el.classList.toggle('selected', k === nid);
         const n = nid && item(nid);
         $('chip').classList.toggle('show', !!nid); $('hint').hidden = !!nid;
         $('chiptext').textContent = nid && n ? `On card: ${itemLabel(n)}` : '';
@@ -857,7 +857,7 @@
             + (n ? `<br><button type="button" class="on" data-node="${esc(n.id)}">On: ${esc(itemLabel(n))}</button>` : '')
             + `<div class="txt">${esc(c.text)}</div></div>`;
         }).join('');
-        box.querySelectorAll('.on').forEach((b) => b.onclick = () => focusNode(b.dataset.node));
+        for (const b of box.querySelectorAll('.on')) b.onclick = () => focusNode(b.dataset.node);
         if (!filterNode) box.scrollTop = box.scrollHeight;
       }
 
