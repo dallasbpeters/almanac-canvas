@@ -606,6 +606,25 @@
       opacity: 0.4;
     }
 
+    body.board .bcard {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .bcard.ghost {
+      position: fixed;
+      z-index: 50;
+      pointer-events: none;
+      transform: rotate(2deg) scale(1.03);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+      opacity: 0.95;
+    }
+
+    body.touch-dragging {
+      overscroll-behavior: none;
+    }
+
     .col .cards.drop {
       background: color-mix(in srgb, var(--accent) 8%, transparent);
       border-radius: 0 0 12px 12px;
@@ -774,7 +793,6 @@
           const cc = colorOf(c.color); if (cc) { col.classList.add('colored'); col.style.setProperty('--nc', cc); }
           col.innerHTML = `<h2><span>${esc(c.title || 'Untitled')}</span><span class="n">${c.cards.length}</span></h2>`;
           const list = document.createElement('div'); list.className = 'cards'; list.dataset.col = c.id;
-          if (movesEnabled) dropZone(list);
           if (!c.cards.length) list.innerHTML = '<p class="none">No cards</p>';
           for (const k of c.cards) {
             const el = document.createElement('div'); el.className = 'bcard'; el.dataset.node = k.id;
@@ -788,11 +806,12 @@
               + (links.length ? `<div class="links">${links.map((l) => `<a href="${esc(l.url)}" title="${esc(l.url)}">${esc(linkLabel(l))}</a>`).join('')}</div>` : '')
               + (cl.length ? `<ul class="cl" aria-label="Checklist, ${doneCount} of ${cl.length} done">${cl.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${esc(i.text)}</span></li>`).join('')}</ul><div class="prog">${doneCount}/${cl.length} done</div>` : '');
             el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', (e) => e.stopPropagation()); });
-            el.addEventListener('click', () => select(k.id));
+            el.addEventListener('click', () => { if (!skipClick) select(k.id); });
             if (movesEnabled) {
               el.draggable = true;
               el.addEventListener('dragstart', (e) => { dragging = k.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k.id); });
               el.addEventListener('dragend', () => { dragging = null; el.classList.remove('dragging'); clearDrop(); });
+              touchDrag(el, k.id);
             }
             el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k.id); } });
             list.appendChild(el); nodeEls.set(k.id, { wrap: el, el });
@@ -815,20 +834,81 @@
         }
         return null;
       }
-      function dropZone(list) {
-        list.addEventListener('dragover', (e) => {
-          if (!dragging) return;
-          e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-          clearDrop(); list.classList.add('drop'); beforeCard(list, e.clientY)?.classList.add('drop-before');
-        });
-        list.addEventListener('dragleave', (e) => { if (!list.contains(e.relatedTarget)) list.classList.remove('drop'); });
-        list.addEventListener('drop', (e) => {
-          e.preventDefault(); const cardId = dragging; if (!cardId) return;
-          const before = beforeCard(list, e.clientY)?.dataset.node || null;
-          clearDrop(); dragging = null;
-          if (before !== cardId) moveTo(cardId, list.dataset.col, before);
-        });
+      // The column under the pointer, by its left and right edges, at any height below its top.
+      function listAt(x, y) {
+        for (const c of stage.querySelectorAll('.col')) {
+          const r = c.getBoundingClientRect();
+          if (x >= r.left && x <= r.right && y >= r.top) return c.querySelector('.cards');
+        }
+        return null;
       }
+      stage.addEventListener('dragover', (e) => {
+        if (!dragging) return;
+        const list = listAt(e.clientX, e.clientY); clearDrop(); if (!list) return;
+        e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+        list.classList.add('drop'); beforeCard(list, e.clientY)?.classList.add('drop-before');
+      });
+      stage.addEventListener('drop', (e) => {
+        const cardId = dragging, list = listAt(e.clientX, e.clientY); if (!cardId || !list) return;
+        e.preventDefault();
+        const before = beforeCard(list, e.clientY)?.dataset.node || null;
+        clearDrop(); dragging = null;
+        if (before !== cardId) moveTo(cardId, list.dataset.col, before);
+      });
+      // Phones: hold a card for a moment, then drag it. A quick swipe still scrolls.
+      let touch = null, skipClick = false;
+      function touchDrag(el, cardId) {
+        el.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1 || e.target.closest('a')) return;
+          const t = e.touches[0];
+          touch = { el, cardId, x: t.clientX, y: t.clientY, active: false, ghost: null };
+          touch.timer = setTimeout(() => startTouch(t.clientX, t.clientY), 350);
+        }, { passive: true });
+      }
+      function startTouch(x, y) {
+        if (!touch) return;
+        const r = touch.el.getBoundingClientRect();
+        const ghost = touch.el.cloneNode(true);
+        ghost.classList.add('ghost'); ghost.classList.remove('selected');
+        Object.assign(ghost.style, { width: `${r.width}px`, left: `${r.left}px`, top: `${r.top}px` });
+        document.body.appendChild(ghost);
+        Object.assign(touch, { active: true, ghost, dx: x - r.left, dy: y - r.top });
+        dragging = touch.cardId; touch.el.classList.add('dragging'); document.body.classList.add('touch-dragging');
+        navigator.vibrate?.(15);
+      }
+      function edgeScroll(x, y) {
+        const r = stage.getBoundingClientRect(), edge = 40;
+        if (x < r.left + edge) stage.scrollLeft -= 12; else if (x > r.right - edge) stage.scrollLeft += 12;
+        if (y < r.top + edge) stage.scrollTop -= 12; else if (y > r.bottom - edge) stage.scrollTop += 12;
+      }
+      document.addEventListener('touchmove', (e) => {
+        if (!touch) return;
+        const t = e.touches[0];
+        if (!touch.active) { if (Math.hypot(t.clientX - touch.x, t.clientY - touch.y) > 8) { clearTimeout(touch.timer); touch = null; } return; }
+        e.preventDefault();
+        touch.ghost.style.left = `${t.clientX - touch.dx}px`; touch.ghost.style.top = `${t.clientY - touch.dy}px`;
+        clearDrop(); edgeScroll(t.clientX, t.clientY);
+        const list = listAt(t.clientX, t.clientY);
+        if (list) { list.classList.add('drop'); beforeCard(list, t.clientY)?.classList.add('drop-before'); }
+        touch.last = { x: t.clientX, y: t.clientY };
+      }, { passive: false });
+      function endTouch(drop) {
+        if (!touch) return;
+        clearTimeout(touch.timer);
+        const t = touch; touch = null;
+        if (!t.active) return;
+        t.ghost.remove(); t.el.classList.remove('dragging'); document.body.classList.remove('touch-dragging');
+        clearDrop(); dragging = null; skipClick = true; setTimeout(() => { skipClick = false; }, 400);
+        const at = t.last && listAt(t.last.x, t.last.y);
+        if (drop && at) {
+          const before = beforeCard(at, t.last.y)?.dataset.node || null;
+          if (before !== t.cardId) moveTo(t.cardId, at.dataset.col, before);
+        }
+      }
+      document.addEventListener('touchend', () => endTouch(true));
+      document.addEventListener('touchcancel', () => endTouch(false));
+      document.addEventListener('contextmenu', (e) => { if (touch?.active || (e.target.closest?.('.bcard') && !e.target.closest('a'))) e.preventDefault(); });
+
       function place(b, cardId) {
         for (const c of b.columns) { const i = c.cards.findIndex((k) => k.id === cardId); if (i >= 0) return { col: c.id, next: c.cards[i + 1]?.id || null }; }
         return null;
@@ -973,7 +1053,7 @@
         $('chip').classList.toggle('show', !!nid); $('hint').hidden = !!nid;
         $('chiptext').textContent = nid && n ? `On card: ${itemLabel(n)}` : '';
         $('panel').classList.add('open');
-        if (nid && commentsEnabled) $('text').focus({ preventScroll: true });
+        if (nid && commentsEnabled && !matchMedia('(pointer: coarse)').matches) $('text').focus({ preventScroll: true });
         if (board) { $('moveerr').textContent = ''; mover(); }
         list();
       }
