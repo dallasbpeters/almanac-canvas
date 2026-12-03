@@ -9,7 +9,9 @@ export default async function handler(req, res) {
       const rec = await getCanvas(id);
       if (!rec) return send(res, 404, { error: 'Not found' });
       const { id: rid, title, canvas, board, commentsEnabled, updatedAt } = rec;
-      return send(res, 200, { id: rid, kind: rec.kind || 'canvas', title, canvas, board, commentsEnabled, updatedAt });
+      const kind = rec.kind || 'canvas';
+      const extra = kind === 'board' ? { movesEnabled: rec.movesEnabled !== false, moveSeq: rec.moveSeq || 0 } : {};
+      return send(res, 200, { id: rid, kind, title, canvas, board, commentsEnabled, updatedAt, ...extra });
     }
     if (!isOwner(req)) return send(res, 401, { error: 'Unauthorized' });
     if (req.method === 'PUT') {
@@ -30,9 +32,10 @@ export default async function handler(req, res) {
       }
       if (body.title !== undefined) rec.title = cleanTitle(body.title);
       if (typeof body.commentsEnabled === 'boolean') rec.commentsEnabled = body.commentsEnabled;
+      if (typeof body.movesEnabled === 'boolean') rec.movesEnabled = body.movesEnabled;
       rec.updatedAt = new Date().toISOString();
       await saveCanvas(rec);
-      return send(res, 200, { id, url: `${baseUrl(req)}/c/${id}` });
+      return send(res, 200, { id, url: `${baseUrl(req)}/c/${id}`, moveSeq: rec.moveSeq || 0 });
     }
     if (req.method === 'DELETE') {
       await deleteCanvas(id);

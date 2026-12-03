@@ -18,6 +18,7 @@ export default async function handler(req, res) {
       title: cleanTitle(body.title),
       ...(board ? { board } : { canvas }),
       commentsEnabled: body.commentsEnabled !== false,
+      ...(board ? { movesEnabled: body.movesEnabled !== false, moveSeq: 0 } : {}),
       createdAt: now,
       updatedAt: now,
     };

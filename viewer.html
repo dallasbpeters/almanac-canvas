@@ -598,6 +598,54 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .bcard[draggable="true"] {
+      cursor: grab;
+    }
+
+    .bcard.dragging {
+      opacity: 0.4;
+    }
+
+    .col .cards.drop {
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      border-radius: 0 0 12px 12px;
+    }
+
+    .bcard.drop-before::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -6px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    #mover {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 16px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+    }
+
+    #mover select {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 5px 8px;
+    }
+
+    #mover .err {
+      color: var(--c1);
+    }
+
     @media (max-width: 760px) {
       #cols {
         padding: 12px;
@@ -669,10 +717,15 @@
     <div id="list">
       <p class="empty">No comments yet.</p>
     </div>
+    <div id="mover" hidden>
+      <label for="moveTo">Move to</label>
+      <select id="moveTo"></select>
+      <span class="err" id="moveerr" role="alert"></span>
+    </div>
     <form id="form" autocomplete="on">
       <div class="chip" id="chip"><span id="chiptext"></span><button type="button" id="chipx"
           aria-label="Comment on the whole canvas">×</button></div>
-      <p class="note" id="hint">Tip: click a card to comment on it.</p>
+      <p class="note" id="hint">Tip: click a card to comment on it or move it.</p>
       <input id="name" name="name" placeholder="Your name" maxlength="80" required>
       <textarea id="text" name="text" placeholder="Add a comment" maxlength="4000" required></textarea>
       <div class="row"><span class="err" id="err" role="alert"></span><button class="primary" type="submit"
@@ -685,7 +738,7 @@
       const $ = (s) => document.getElementById(s);
       const stage = $('stage'), world = $('world');
       const PRESET = { '1': 'var(--c1)', '2': 'var(--c2)', '3': 'var(--c3)', '4': 'var(--c4)', '5': 'var(--c5)', '6': 'var(--c6)' };
-      let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true;
+      let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true, movesEnabled = false, dragging = null;
       const view = { x: 0, y: 0, k: 1 };
       const nodeEls = new Map();
 
@@ -713,12 +766,15 @@
       const itemLabel = (n) => board ? ((n.title || 'card').split('\n')[0].slice(0, 48)) : label(n);
 
       function renderBoard() {
+        const old = $('cols'), scroll = { x: stage.scrollLeft, y: stage.scrollTop, cols: old ? [...old.querySelectorAll('.cards')].map((c) => c.scrollTop) : [] };
+        old?.remove();
         const box = document.createElement('div'); box.id = 'cols'; nodeEls.clear();
         for (const c of board.columns) {
           const col = document.createElement('section'); col.className = 'col';
           const cc = colorOf(c.color); if (cc) { col.classList.add('colored'); col.style.setProperty('--nc', cc); }
           col.innerHTML = `<h2><span>${esc(c.title || 'Untitled')}</span><span class="n">${c.cards.length}</span></h2>`;
-          const list = document.createElement('div'); list.className = 'cards';
+          const list = document.createElement('div'); list.className = 'cards'; list.dataset.col = c.id;
+          if (movesEnabled) dropZone(list);
           if (!c.cards.length) list.innerHTML = '<p class="none">No cards</p>';
           for (const k of c.cards) {
             const el = document.createElement('div'); el.className = 'bcard'; el.dataset.node = k.id;
@@ -733,13 +789,93 @@
               + (cl.length ? `<ul class="cl" aria-label="Checklist, ${doneCount} of ${cl.length} done">${cl.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${esc(i.text)}</span></li>`).join('')}</ul><div class="prog">${doneCount}/${cl.length} done</div>` : '');
             el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', (e) => e.stopPropagation()); });
             el.addEventListener('click', () => select(k.id));
+            if (movesEnabled) {
+              el.draggable = true;
+              el.addEventListener('dragstart', (e) => { dragging = k.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k.id); });
+              el.addEventListener('dragend', () => { dragging = null; el.classList.remove('dragging'); clearDrop(); });
+            }
             el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k.id); } });
             list.appendChild(el); nodeEls.set(k.id, { wrap: el, el });
           }
           col.appendChild(list); box.appendChild(col);
         }
         stage.appendChild(box);
+        stage.scrollLeft = scroll.x; stage.scrollTop = scroll.y;
+        box.querySelectorAll('.cards').forEach((c, i) => { c.scrollTop = scroll.cols[i] || 0; });
+        if (selected) nodeEls.get(selected)?.el.classList.add('selected');
         badges();
+        mover();
+      }
+
+      // Moving cards: drag between columns, or pick a column under "Move to".
+      function clearDrop() { for (const x of stage.querySelectorAll('.drop, .drop-before')) x.classList.remove('drop', 'drop-before'); }
+      function beforeCard(list, y) {
+        for (const k of list.querySelectorAll('.bcard:not(.dragging)')) {
+          const r = k.getBoundingClientRect(); if (y < r.top + r.height / 2) return k;
+        }
+        return null;
+      }
+      function dropZone(list) {
+        list.addEventListener('dragover', (e) => {
+          if (!dragging) return;
+          e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+          clearDrop(); list.classList.add('drop'); beforeCard(list, e.clientY)?.classList.add('drop-before');
+        });
+        list.addEventListener('dragleave', (e) => { if (!list.contains(e.relatedTarget)) list.classList.remove('drop'); });
+        list.addEventListener('drop', (e) => {
+          e.preventDefault(); const cardId = dragging; if (!cardId) return;
+          const before = beforeCard(list, e.clientY)?.dataset.node || null;
+          clearDrop(); dragging = null;
+          if (before !== cardId) moveTo(cardId, list.dataset.col, before);
+        });
+      }
+      function place(b, cardId) {
+        for (const c of b.columns) { const i = c.cards.findIndex((k) => k.id === cardId); if (i >= 0) return { col: c.id, next: c.cards[i + 1]?.id || null }; }
+        return null;
+      }
+      function moveLocal(b, cardId, toColumn, before) {
+        const target = b.columns.find((c) => c.id === toColumn); if (!target) return false;
+        let card = null;
+        for (const c of b.columns) { const i = c.cards.findIndex((k) => k.id === cardId); if (i >= 0) { [card] = c.cards.splice(i, 1); break; } }
+        if (!card) return false;
+        const at = before ? target.cards.findIndex((k) => k.id === before) : -1;
+        if (at >= 0) target.cards.splice(at, 0, card); else target.cards.push(card);
+        return true;
+      }
+      async function moveTo(cardId, toColumn, before) {
+        const was = place(board, cardId); if (!was || (was.col === toColumn && was.next === before)) return;
+        const snapshot = JSON.stringify(board);
+        if (!moveLocal(board, cardId, toColumn, before)) return;
+        $('moveerr').textContent = ''; renderBoard();
+        try {
+          const name = $('name').value.trim() || undefined;
+          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}/moves`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cardId, toColumn, before, name }),
+          });
+          const body = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(body.error || 'Could not move the card.');
+          board = body.board; renderBoard();
+        } catch (err) {
+          board = JSON.parse(snapshot); renderBoard();
+          $('panel').classList.add('open'); $('mover').hidden = false; $('moveerr').textContent = err.message;
+        }
+      }
+      function mover() {
+        const box = $('mover'), sel = $('moveTo');
+        const at = movesEnabled && selected ? place(board, selected) : null;
+        box.hidden = !at; if (!at) return;
+        sel.innerHTML = board.columns.map((c) => `<option value="${esc(c.id)}">${esc(c.title || 'Untitled')}</option>`).join('');
+        sel.value = at.col;
+      }
+      $('moveTo').addEventListener('change', (e) => { if (selected) moveTo(selected, e.target.value, null); });
+      async function refreshBoard() {
+        if (!board || dragging || document.hidden) return;
+        try {
+          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}`, { cache: 'no-store' });
+          if (!r.ok) return;
+          const data = await r.json();
+          if (data.board && JSON.stringify(data.board) !== JSON.stringify(board)) { board = data.board; renderBoard(); }
+        } catch { }
       }
 
       function apply() { world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`; }
@@ -838,6 +974,7 @@
         $('chiptext').textContent = nid && n ? `On card: ${itemLabel(n)}` : '';
         $('panel').classList.add('open');
         if (nid && commentsEnabled) $('text').focus({ preventScroll: true });
+        if (board) { $('moveerr').textContent = ''; mover(); }
         list();
       }
       $('chipx').onclick = () => select(null);
@@ -940,7 +1077,7 @@
           if (!r.ok) throw new Error(r.status === 404 ? 'This canvas is not shared, or the link is wrong.' : 'Could not load the canvas.');
           const data = await r.json();
           commentsEnabled = data.commentsEnabled;
-          if (data.kind === 'board' && data.board) { board = data.board; document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
+          if (data.kind === 'board' && data.board) { board = data.board; movesEnabled = data.movesEnabled !== false; document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
           else canvas = data.canvas;
           document.title = data.title; $('title').textContent = data.title;
           $('updated').textContent = `Updated ${new Date(data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
@@ -949,6 +1086,7 @@
           if (board) renderBoard(); else { render(); fit(); }
           loadComments();
           setInterval(() => { if (!document.hidden) loadComments(); }, 30000);
+          if (board) setInterval(refreshBoard, 15000);
         } catch (err) { $('msg').textContent = err.message; $('title').textContent = 'Shared canvas'; }
       }
       window.addEventListener('resize', () => canvas && apply());

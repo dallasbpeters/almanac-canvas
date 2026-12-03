@@ -15,7 +15,8 @@ export default async function handler(req, res) {
       if ((await countComments(id)) >= MAX_COMMENTS) return send(res, 429, { error: 'This canvas has reached its comment limit' });
       const body = cleanComment(await readJson(req));
       if (!body) return send(res, 400, { error: 'Name and comment are required' });
-      if (body.nodeId && !rec.canvas.nodes.some((n) => n.id === body.nodeId)) body.nodeId = null;
+      const ids = rec.board ? rec.board.columns.flatMap((c) => c.cards.map((k) => k.id)) : (rec.canvas?.nodes || []).map((n) => n.id);
+      if (body.nodeId && !ids.includes(body.nodeId)) body.nodeId = null;
       const comment = { id: newId(9), ...body, createdAt: new Date().toISOString() };
       await addComment(id, comment);
       return send(res, 201, comment);
