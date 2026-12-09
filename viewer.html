@@ -238,6 +238,110 @@
       font-size: 12.5px;
     }
 
+    .md h4,
+    .md h5,
+    .md h6 {
+      font-size: 14px;
+      margin: 0 0 4px;
+    }
+
+    .md blockquote {
+      margin: 0 0 8px;
+      padding: 0 0 0 10px;
+      border-left: 2px solid var(--accent);
+      color: var(--muted);
+    }
+
+    .md hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 10px 0;
+    }
+
+    .md pre {
+      margin: 0 0 8px;
+      padding: 8px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--text) 6%, transparent);
+      overflow-x: auto;
+    }
+
+    .md pre code {
+      background: none;
+      padding: 0;
+    }
+
+    .md table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0 0 8px;
+      font-size: 13px;
+    }
+
+    .md th,
+    .md td {
+      border: 1px solid var(--line);
+      padding: 4px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .md th {
+      background: color-mix(in srgb, var(--text) 5%, transparent);
+    }
+
+    .md li:has(> input[type="checkbox"]) {
+      list-style: none;
+      margin-left: -18px;
+    }
+
+    .md input[type="checkbox"] {
+      margin: 0 6px 0 0;
+      vertical-align: -1px;
+    }
+
+    .md img {
+      max-width: 100%;
+    }
+
+    /* Callouts: > [!note] Title */
+    .md .callout {
+      --cc: var(--accent);
+      margin: 0 0 8px;
+      padding: 8px 10px;
+      border: 0;
+      border-left: 3px solid var(--cc);
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--cc) 8%, var(--surface));
+      color: var(--text);
+    }
+
+    .md .callout-title {
+      font-weight: 600;
+      color: var(--cc);
+      margin: 0 0 4px;
+    }
+
+    .md .callout[data-callout="question"] { --cc: var(--c3); }
+    .md .callout[data-callout="answer"],
+    .md .callout[data-callout="done"],
+    .md .callout[data-callout="success"],
+    .md .callout[data-callout="tip"] { --cc: var(--c4); }
+    .md .callout[data-callout="warning"],
+    .md .callout[data-callout="important"] { --cc: var(--c2); }
+    .md .callout[data-callout="danger"],
+    .md .callout[data-callout="bug"] { --cc: var(--c1); }
+    .md .callout[data-callout="toggle"] { --cc: var(--muted); }
+
+    .md .chip {
+      display: inline-block;
+      padding: 0 6px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      font-size: 12.5px;
+      background: var(--surface);
+    }
+
     .badge {
       position: absolute;
       top: -10px;
@@ -764,7 +868,27 @@
       const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
       $('name').value = store.get('canvasCommentName') || '';
 
-      const md = (s) => DOMPurify.sanitize(marked.parse(s || '', { breaks: true }), { ADD_ATTR: ['target'] });
+      // Notes written in Almanac Desk use Obsidian syntax: [[task:id]] chips, [[wiki links]], and > [!type] callouts.
+      const wiki = (s) => String(s || '')
+        .replace(/\\\[\\\[/g, '[[').replace(/\\\]\\\]/g, ']]')
+        .replace(/\[\[task:([0-9a-f]+)\]\]/gi, (_, id) => `<span class="chip">☐ task ${id}</span>`)
+        .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, path, alias) => `<span class="chip">${esc(alias || path.split('/').pop())}</span>`);
+      const callouts = (html) => {
+        const t = document.createElement('template'); t.innerHTML = html;
+        t.content.querySelectorAll('blockquote').forEach((bq) => {
+          const first = bq.firstElementChild;
+          const m = first && first.tagName === 'P' && first.innerHTML.match(/^\s*\[!(\w+)\][+-]?\s*([^<\n]*)(?:<br>\n?)?/);
+          if (!m) return;
+          const type = m[1].toLowerCase();
+          first.innerHTML = first.innerHTML.slice(m[0].length);
+          if (!first.textContent.trim() && !first.querySelector('img')) first.remove();
+          const title = document.createElement('div'); title.className = 'callout-title';
+          title.textContent = m[2].trim() || type[0].toUpperCase() + type.slice(1);
+          bq.prepend(title); bq.classList.add('callout'); bq.dataset.callout = type;
+        });
+        return t.innerHTML;
+      };
+      const md = (s) => callouts(DOMPurify.sanitize(marked.parse(wiki(s), { breaks: true }), { ADD_ATTR: ['target'] }));
       const colorOf = (c) => !c ? null : PRESET[c] || (/^#[0-9a-f]{3,8}$/i.test(c) ? c : null);
       const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
       const label = (n) => {
