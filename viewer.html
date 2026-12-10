@@ -1137,7 +1137,7 @@
       const $ = (s) => document.getElementById(s);
       const stage = $('stage'), world = $('world');
       const PRESET = { '1': 'var(--c1)', '2': 'var(--c2)', '3': 'var(--c3)', '4': 'var(--c4)', '5': 'var(--c5)', '6': 'var(--c6)' };
-      let slackMe = null, slackOn = false, slackChannel = null;
+      let slackMe = null, slackOn = false, slackChannels = [];
       let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true, movesEnabled = false, dragging = null;
       let editsEnabled = false, kind = 'canvas';
       const view = { x: 0, y: 0, k: 1 };
@@ -1940,8 +1940,8 @@
       function slackRow() {
         const row = $('slackrow'); if (!row) return;
         const back = encodeURIComponent(location.pathname);
-        const where = slackChannel ? ` Threads also go to #${esc(slackChannel)} in Slack.` : '';
-        row.hidden = !slackOn && !slackChannel;
+        const where = slackChannels.length ? ` Threads also go to ${slackChannels.map((c) => `#${esc(c)}`).join(', ')} in Slack.` : '';
+        row.hidden = !slackOn && !slackChannels.length;
         if (slackMe) {
           row.innerHTML = (/^https:\/\//.test(slackMe.image || '') ? `<img class="av" src="${esc(slackMe.image)}" alt="">` : '')
             + `<span>Commenting as <b>${esc(slackMe.name)}</b>.${where}</span><button type="button" id="slackout">Sign out</button>`;
@@ -1975,7 +1975,7 @@
           if (kind === 'board') { document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
           adopt(data);
           $('updated').textContent = `Updated ${new Date(data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-          slackChannel = data.slackChannel || null;
+          slackChannels = data.slackChannels || [];
           commentsForm();
           loadSlack();
           if (editsEnabled) $('hint').textContent = kind === 'board' ? 'Tip: click a card to comment on it, move it, or edit it.' : 'Tip: double-click the board to add a card. Click a card to comment, edit, or connect it.';

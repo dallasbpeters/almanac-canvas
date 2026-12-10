@@ -35,9 +35,11 @@ export default async function handler(req, res) {
       // Almanac Desk brings replies made in Slack in as the owner, in the Slack person's name.
       if (owner && raw.fromSlack === true) {
         const slackFields = cleanSlackFields(raw);
-        const dup = slackFields.slackTs && all.find((c) => c.slackTs === slackFields.slackTs);
+        const ts = slackFields.slackTs;
+        const dup = ts && all.find((c) => c.slackTs === ts || c.slackPosts?.some((p) => p.ts === ts));
         if (dup) return send(res, 200, dup); // Slack sent the same message twice.
         Object.assign(body, slackFields, { fromSlack: true });
+        if (ts && slackFields.slackChannel) body.slackPosts = [{ channel: slackFields.slackChannel, ts }];
       } else if (owner) body.owner = true;
       const comment = { id: newId(9), ...body, createdAt: new Date().toISOString() };
       await addComment(id, comment);

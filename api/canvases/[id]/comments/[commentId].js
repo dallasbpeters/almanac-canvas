@@ -11,9 +11,17 @@ export default async function handler(req, res) {
       // Almanac Desk posted this comment to Slack: remember which message it is.
       const comment = (await listComments(id)).find((c) => c.id === commentId);
       if (!comment) return send(res, 404, { error: 'Not found' });
-      const { slackTs, slackChannel } = cleanSlackFields(await readJson(req));
-      if (!slackTs || !slackChannel) return send(res, 400, { error: 'slackTs and slackChannel are required' });
-      Object.assign(comment, { slackTs, slackChannel });
+      // {slackTs, slackChannel}: one more Slack message this comment was posted as (one per channel).
+      // {notified: true}: the person who started the thread got a DM about this reply.
+      const body = await readJson(req);
+      const { slackTs, slackChannel } = cleanSlackFields(body);
+      if (slackTs && slackChannel) {
+        const posts = comment.slackPosts || (comment.slackTs ? [{ channel: comment.slackChannel, ts: comment.slackTs }] : []);
+        if (!posts.some((p) => p.channel === slackChannel)) posts.push({ channel: slackChannel, ts: slackTs });
+        comment.slackPosts = posts;
+        if (!comment.slackTs) Object.assign(comment, { slackTs, slackChannel });
+      } else if (body.notified !== true) return send(res, 400, { error: 'Send slackTs and slackChannel, or notified' });
+      if (body.notified === true) comment.notified = true;
       await updateComment(id, comment);
       return send(res, 200, comment);
     }
