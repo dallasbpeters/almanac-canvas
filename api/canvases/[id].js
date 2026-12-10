@@ -1,7 +1,6 @@
 import { validId, isOwner, baseUrl, send, readJson, getCanvas, deleteCanvas } from '../../lib/store.js';
 import { cleanCanvas, cleanBoard, cleanTitle } from '../../lib/validate.js';
 import { ownerUpdate, editable, movable, kindOf } from '../../lib/edit.js';
-import { resolveChannel, postingEnabled } from '../../lib/slack.js';
 
 export default async function handler(req, res) {
   const { id } = req.query;
@@ -13,19 +12,18 @@ export default async function handler(req, res) {
       const { id: rid, title, canvas, board, commentsEnabled, updatedAt, slackChannelName } = rec;
       const kind = kindOf(rec);
       const extra = kind === 'board' ? { movesEnabled: movable(rec), moveSeq: rec.moveSeq || 0 } : {};
-      return send(res, 200, { id: rid, kind, title, canvas, board, commentsEnabled, editsEnabled: editable(rec), opSeq: rec.opSeq || 0, updatedAt, slackChannel: slackChannelName || null, ...extra });
+      return send(res, 200, { id: rid, kind, title, canvas, board, commentsEnabled, editsEnabled: editable(rec), opSeq: rec.opSeq || 0, updatedAt, slackChannel: slackChannelName || null, slackChannelId: rec.slackChannel || null, ...extra });
     }
     if (!isOwner(req)) return send(res, 401, { error: 'Unauthorized' });
     if (req.method === 'PUT') {
       const body = await readJson(req);
       // With baseSeq, Almanac Desk says which web edits its file already has.
       const baseSeq = Number.isInteger(body.baseSeq) ? body.baseSeq : null;
-      // slackChannel: a channel name or id posts comment threads there; "" stops posting.
+      // The Slack channel Almanac Desk posts this canvas's comment threads to: {id, name}, or null.
       let channel;
-      if (typeof body.slackChannel === 'string') {
-        if (body.slackChannel.trim() && !postingEnabled()) return send(res, 400, { error: 'Slack is not set up on this service (SLACK_BOT_TOKEN)' });
-        try { channel = body.slackChannel.trim() ? await resolveChannel(body.slackChannel) : null; }
-        catch (e) { return send(res, 400, { error: e.message }); }
+      if (body.slackChannel === null) channel = null;
+      else if (body.slackChannel && /^[CG][A-Z0-9]{6,}$/.test(body.slackChannel.id) && typeof body.slackChannel.name === 'string') {
+        channel = { id: body.slackChannel.id, name: body.slackChannel.name.slice(0, 80) };
       }
       const [status, out] = await ownerUpdate(id, baseSeq, (rec) => {
         if (body.board !== undefined) {

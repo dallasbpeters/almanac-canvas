@@ -30,16 +30,9 @@ Each poll reads the change log from Blob once, so a page left open counts toward
 
 ## Slack (optional)
 
-Hook a shared canvas to a Slack channel. Each new comment thread posts there, in the commenter's name. Replies in the Slack thread come back to the canvas, and replies on the canvas go into the Slack thread and ping the person who started it. People can **Sign in with Slack** on the page, so their comments carry their Slack name and picture. Guests can still comment with just a name.
+Almanac Desk can hook a shared canvas to a Slack channel, through the same Slack app as `/todos` (Socket Mode, on your Mac). Each new comment thread posts there in the commenter's name; replies in the Slack thread come back as canvas replies, and canvas replies go into the thread and ping whoever started it. Set it up in Almanac Desk > Settings > Connections > Slack, then a canvas's Share menu > **Post Comments to Slack…**. This service only stores which Slack message each comment is.
 
-1. Go to https://api.slack.com/apps > **Create New App** > **From a manifest**, pick your workspace, and paste `slack-app-manifest.json` (change `dallas-canvas.vercel.app` to your address). Install it.
-2. In Vercel > your project > Settings > Environment Variables, add:
-   - `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` (Basic Information > App Credentials)
-   - `SLACK_SIGNING_SECRET` (same page)
-   - `SLACK_BOT_TOKEN` (OAuth & Permissions > Bot User OAuth Token, `xoxb-...`)
-   - `SLACK_TEAM_ID` (optional: only your workspace can sign in)
-3. Redeploy. Slack checks the Events URL once the service has the signing secret (Event Subscriptions > Retry).
-4. In Almanac Desk, open a shared canvas's Share menu > **Slack Channel…** and type the channel name. For a private channel, `/invite @Almanac Canvas` there first.
+**Sign in with Slack** on the shared page uses the same Slack app. Add its credentials (Basic Information > App Credentials) to Vercel: `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, and optionally `SLACK_TEAM_ID` (only your workspace) and `SESSION_SECRET` (signs the sign-in cookie; `SHARE_TOKEN` otherwise). Guests can still comment with just a name.
 
 ## API
 
@@ -53,10 +46,9 @@ Hook a shared canvas to a Slack channel. Each new comment thread posts there, in
 | GET | `/api/canvases/:id/ops?after=<n>` | anyone with the link: `{opSeq, ops, gap}` |
 | POST | `/api/canvases/:id/ops` `{op, opId, client, name, after}` | anyone with the link, while editing is on |
 | GET, POST | `/api/canvases/:id/moves` | the older board move log, still kept for older apps |
-| DELETE | `/api/canvases/:id/comments/:commentId` | owner |
+| DELETE, PATCH | `/api/canvases/:id/comments/:commentId` (PATCH `{slackTs, slackChannel}`) | owner |
 | GET | `/api/health` | anyone (says whether your key matches) |
 | GET | `/api/slack/login?return=/c/:id`, `/api/slack/callback`, `/api/slack/me`; POST `/api/slack/logout` | Sign in with Slack |
-| POST | `/api/slack/events` | Slack (signed) |
 
 Run `npm test` to check the change log against an in-memory store.
 
