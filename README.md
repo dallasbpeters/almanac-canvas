@@ -28,12 +28,25 @@ Each poll reads the change log from Blob once, so a page left open counts toward
 
 **Anyone with the link can edit** is on for new shares and can be turned off from the app's Share menu. Cards added on the web carry the name the person gave (`almanacAuthor`). Cards made from notes and images can be moved and resized on the web, but their text stays as it is in your notes.
 
+## Slack (optional)
+
+Hook a shared canvas to a Slack channel. Each new comment thread posts there, in the commenter's name. Replies in the Slack thread come back to the canvas, and replies on the canvas go into the Slack thread and ping the person who started it. People can **Sign in with Slack** on the page, so their comments carry their Slack name and picture. Guests can still comment with just a name.
+
+1. Go to https://api.slack.com/apps > **Create New App** > **From a manifest**, pick your workspace, and paste `slack-app-manifest.json` (change `dallas-canvas.vercel.app` to your address). Install it.
+2. In Vercel > your project > Settings > Environment Variables, add:
+   - `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` (Basic Information > App Credentials)
+   - `SLACK_SIGNING_SECRET` (same page)
+   - `SLACK_BOT_TOKEN` (OAuth & Permissions > Bot User OAuth Token, `xoxb-...`)
+   - `SLACK_TEAM_ID` (optional: only your workspace can sign in)
+3. Redeploy. Slack checks the Events URL once the service has the signing secret (Event Subscriptions > Retry).
+4. In Almanac Desk, open a shared canvas's Share menu > **Slack Channel…** and type the channel name. For a private channel, `/invite @Almanac Canvas` there first.
+
 ## API
 
 | Method | Path | Who |
 |---|---|---|
 | POST | `/api/canvases` `{title, canvas, commentsEnabled}` | owner |
-| PUT | `/api/canvases/:id` `{canvas or board, title, commentsEnabled, editsEnabled, baseSeq}` | owner |
+| PUT | `/api/canvases/:id` `{canvas or board, title, commentsEnabled, editsEnabled, slackChannel, baseSeq}` | owner |
 | DELETE | `/api/canvases/:id` | owner |
 | GET | `/api/canvases/:id` | anyone with the link |
 | GET, POST | `/api/canvases/:id/comments` | anyone with the link |
@@ -42,6 +55,8 @@ Each poll reads the change log from Blob once, so a page left open counts toward
 | GET, POST | `/api/canvases/:id/moves` | the older board move log, still kept for older apps |
 | DELETE | `/api/canvases/:id/comments/:commentId` | owner |
 | GET | `/api/health` | anyone (says whether your key matches) |
+| GET | `/api/slack/login?return=/c/:id`, `/api/slack/callback`, `/api/slack/me`; POST `/api/slack/logout` | Sign in with Slack |
+| POST | `/api/slack/events` | Slack (signed) |
 
 Run `npm test` to check the change log against an in-memory store.
 

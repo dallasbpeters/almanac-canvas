@@ -467,6 +467,44 @@
       overflow-wrap: anywhere;
     }
 
+    #slackrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    #slackrow .slackbtn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 10px;
+      text-decoration: none;
+    }
+
+    #slackrow button {
+      border: 0;
+      background: none;
+      padding: 0;
+      color: var(--muted);
+      text-decoration: underline;
+      font-size: 12px;
+    }
+
+    .av {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      vertical-align: -3px;
+      margin-right: 6px;
+    }
+
     .c .tag {
       font-size: 11px;
       color: var(--muted);
@@ -1083,6 +1121,7 @@
       <div class="chip" id="chip"><span id="chiptext"></span><button type="button" id="chipx"
           aria-label="Comment on the whole canvas">×</button></div>
       <p class="note" id="hint">Tip: click a card to comment on it.</p>
+      <div id="slackrow" hidden></div>
       <input id="name" name="name" placeholder="Your name" maxlength="80" required>
       <textarea id="text" name="text" placeholder="Add a comment" maxlength="4000" required></textarea>
       <div class="row"><span class="err" id="err" role="alert"></span><button class="primary" type="submit"
@@ -1098,6 +1137,7 @@
       const $ = (s) => document.getElementById(s);
       const stage = $('stage'), world = $('world');
       const PRESET = { '1': 'var(--c1)', '2': 'var(--c2)', '3': 'var(--c3)', '4': 'var(--c4)', '5': 'var(--c5)', '6': 'var(--c6)' };
+      let slackMe = null, slackOn = false, slackChannel = null;
       let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true, movesEnabled = false, dragging = null;
       let editsEnabled = false, kind = 'canvas';
       const view = { x: 0, y: 0, k: 1 };
@@ -1723,7 +1763,8 @@
         const ids = new Set(comments.map((c) => c.id));
         const roots = shown.filter((c) => !c.parentId || !ids.has(c.parentId));
         const repliesTo = (id) => shown.filter((c) => c.parentId === id);
-        const head = (c) => `<span class="who">${esc(c.name)}</span>${c.owner ? '<span class="tag">Owner</span>' : ''}<span class="when">${esc(ago(c.createdAt))}</span>`;
+        const head = (c) => (/^https:\/\//.test(c.image || '') ? `<img class="av" src="${esc(c.image)}" alt="">` : '')
+          + `<span class="who">${esc(c.name)}</span>${c.owner ? '<span class="tag">Owner</span>' : ''}${c.fromSlack ? '<span class="tag">From Slack</span>' : ''}<span class="when">${esc(ago(c.createdAt))}</span>`;
         const keepScroll = replyTo ? box.scrollTop : null;
         const hadFocus = document.activeElement?.id === 'rtext';
         box.innerHTML = roots.map((c) => {
@@ -1746,7 +1787,7 @@
       // MARK: Replies. The open reply survives the comment refresh every 15 seconds.
       let replyTo = null, replyDraft = '';
       function replyFormHTML() {
-        const named = (store.get('canvasCommentName') || '').trim();
+        const named = slackMe?.name || (store.get('canvasCommentName') || '').trim();
         return `<form class="rf" id="rform" autocomplete="on">`
           + (named ? '' : `<input id="rname" name="name" placeholder="Your name" maxlength="80" required>`)
           + `<textarea id="rtext" placeholder="Reply" maxlength="4000" required aria-label="Reply">${esc(replyDraft)}</textarea>`
@@ -1762,9 +1803,9 @@
         if (refocus) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
         f.onsubmit = async (e) => {
           e.preventDefault(); $('rerr').textContent = '';
-          const name = ($('rname')?.value || store.get('canvasCommentName') || '').trim(), text = t.value.trim();
+          const name = (slackMe?.name || $('rname')?.value || store.get('canvasCommentName') || '').trim(), text = t.value.trim();
           if (!name || !text) { $('rerr').textContent = 'Add your name and a reply.'; return; }
-          store.set('canvasCommentName', name); if ($('name')) $('name').value = name;
+          if (!slackMe) { store.set('canvasCommentName', name); if ($('name')) $('name').value = name; }
           $('rsend').disabled = true;
           try {
             const r = await fetch(`${api}/comments`, {
@@ -1884,12 +1925,37 @@
       function commentsForm() {
         if (!commentsEnabled) { $('form').innerHTML = `<p class="note">Comments are turned off for this ${board ? 'board' : 'canvas'}.</p>`; return; }
         if (!$('send')) { $('form').innerHTML = formHTML; $('name').value = store.get('canvasCommentName') || ''; $('chipx').onclick = () => select(null); }
+        slackRow();
+      }
+
+      // MARK: Sign in with Slack. Signed in, comments carry your Slack name and picture, and the
+      // canvas's Slack channel (when the owner set one) gets each thread; replies there come back here.
+      async function loadSlack() {
+        try {
+          const r = await fetch('/api/slack/me', { cache: 'no-store', credentials: 'same-origin' });
+          if (r.ok) { const d = await r.json(); slackOn = !!d.signInEnabled; slackMe = d.user || null; }
+        } catch { }
+        slackRow(); list();
+      }
+      function slackRow() {
+        const row = $('slackrow'); if (!row) return;
+        const back = encodeURIComponent(location.pathname);
+        const where = slackChannel ? ` Threads also go to #${esc(slackChannel)} in Slack.` : '';
+        row.hidden = !slackOn && !slackChannel;
+        if (slackMe) {
+          row.innerHTML = (/^https:\/\//.test(slackMe.image || '') ? `<img class="av" src="${esc(slackMe.image)}" alt="">` : '')
+            + `<span>Commenting as <b>${esc(slackMe.name)}</b>.${where}</span><button type="button" id="slackout">Sign out</button>`;
+          $('slackout').onclick = async () => { await fetch('/api/slack/logout', { method: 'POST' }).catch(() => { }); slackMe = null; slackRow(); list(); };
+        } else if (slackOn) {
+          row.innerHTML = `<a class="slackbtn" href="/api/slack/login?return=${back}">Sign in with Slack</a><span>so replies reach you in Slack. Or comment as a guest.${where}</span>`;
+        } else row.innerHTML = `<span>${where.trim()}</span>`;
+        const nm = $('name'); if (nm) { nm.hidden = !!slackMe; nm.required = !slackMe; }
       }
       $('form').addEventListener('submit', async (e) => {
         e.preventDefault(); $('err').textContent = '';
-        const name = $('name').value.trim(), text = $('text').value.trim();
+        const name = (slackMe?.name || $('name').value).trim(), text = $('text').value.trim();
         if (!name || !text) { $('err').textContent = 'Add your name and a comment.'; return; }
-        store.set('canvasCommentName', name);
+        if (!slackMe) store.set('canvasCommentName', name);
         $('send').disabled = true;
         try {
           const r = await fetch(`${api}/comments`, {
@@ -1909,13 +1975,19 @@
           if (kind === 'board') { document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
           adopt(data);
           $('updated').textContent = `Updated ${new Date(data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+          slackChannel = data.slackChannel || null;
           commentsForm();
+          loadSlack();
           if (editsEnabled) $('hint').textContent = kind === 'board' ? 'Tip: click a card to comment on it, move it, or edit it.' : 'Tip: double-click the board to add a card. Click a card to comment, edit, or connect it.';
           else if (movesEnabled) $('hint').textContent = 'Tip: click a card to comment on it or move it.';
           $('msg').remove();
           rebuild();
           if (kind === 'canvas') fit();
-          loadComments();
+          loadComments().then(() => {
+            // A link from Slack opens on the card its thread is about.
+            const m = /^#card=(.+)$/.exec(location.hash);
+            if (m) { const nid = decodeURIComponent(m[1]); if (item(nid)) focusNode(nid); }
+          });
           setInterval(() => { if (!document.hidden) loadComments(); }, 15000);
           poll();
         } catch (err) { $('msg').textContent = err.message; $('title').textContent = 'Shared canvas'; }

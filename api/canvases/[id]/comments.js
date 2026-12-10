@@ -1,5 +1,7 @@
 import { validId, newId, send, readJson, getCanvas, isOwner, listComments, countComments, addComment, MAX_COMMENTS } from '../../../lib/store.js';
 import { cleanComment } from '../../../lib/validate.js';
+import { baseUrl } from '../../../lib/store.js';
+import { sessionUser, signInEnabled, postToSlack } from '../../../lib/slack.js';
 
 export default async function handler(req, res) {
   const { id } = req.query;
@@ -19,8 +21,11 @@ export default async function handler(req, res) {
       const ids = rec.board ? rec.board.columns.flatMap((c) => c.cards.map((k) => k.id)) : (rec.canvas?.nodes || []).map((n) => n.id);
       if (body.nodeId && !ids.includes(body.nodeId)) body.nodeId = null;
       // Replies hang off the first comment of a thread and point at the same card.
+      // Signed in with Slack: the comment carries their Slack name and picture.
+      const slack = signInEnabled() ? sessionUser(req) : null;
+      if (slack && !owner) Object.assign(body, { name: slack.name, slackUserId: slack.id, image: slack.image || undefined });
+      const all = await listComments(id);
       if (body.parentId) {
-        const all = await listComments(id);
         let parent = all.find((c) => c.id === body.parentId);
         if (parent?.parentId) parent = all.find((c) => c.id === parent.parentId) || parent;
         if (!parent) return send(res, 400, { error: 'That comment was deleted' });
@@ -30,6 +35,11 @@ export default async function handler(req, res) {
       if (owner) body.owner = true;
       const comment = { id: newId(9), ...body, createdAt: new Date().toISOString() };
       await addComment(id, comment);
+      try {
+        await postToSlack(rec, id, comment, [...all, comment], `${baseUrl(req)}/c/${id}`);
+      } catch (e) {
+        console.error(e); // The comment is saved; Slack is a bonus.
+      }
       return send(res, 201, comment);
     }
     return send(res, 405, { error: 'Method not allowed' });

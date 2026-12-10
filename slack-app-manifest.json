@@ -1,0 +1,26 @@
+{
+  "display_information": {
+    "name": "Almanac Canvas",
+    "description": "Comments on shared Almanac Desk canvases, in Slack threads.",
+    "background_color": "#1d1c1d"
+  },
+  "features": {
+    "bot_user": { "display_name": "Almanac Canvas", "always_online": false }
+  },
+  "oauth_config": {
+    "redirect_urls": ["https://dallas-canvas.vercel.app/api/slack/callback"],
+    "scopes": {
+      "user": ["openid", "profile"],
+      "bot": ["chat:write", "chat:write.customize", "channels:read", "groups:read", "channels:join", "channels:history", "groups:history", "users:read"]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://dallas-canvas.vercel.app/api/slack/events",
+      "bot_events": ["message.channels", "message.groups"]
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}
