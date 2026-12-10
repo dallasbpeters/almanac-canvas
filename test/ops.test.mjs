@@ -15,14 +15,14 @@ mock.module('@vercel/blob', {
       await tick();
       const b = blobs.get(pathname);
       if (!b) return null;
-      return { statusCode: 200, stream: new Blob([b.body]).stream(), blob: { etag: b.etag } };
+      return { statusCode: 200, stream: new Blob([b.body]).stream(), blob: { etag: `W/${b.etag}` } }; // compressed reads give weak ETags
     },
     async put(pathname, body, opts) {
       await tick();
       const cur = blobs.get(pathname);
       if (opts.ifMatch && (!cur || cur.etag !== opts.ifMatch)) throw new BlobPreconditionFailedError('precondition failed');
       if (!opts.ifMatch && !opts.allowOverwrite && cur) throw new Error('This blob already exists');
-      blobs.set(pathname, { body, etag: `e${++etagN}` });
+      blobs.set(pathname, { body, etag: `"e${++etagN}"` });
       return { pathname };
     },
     async list({ prefix }) { return { blobs: [...blobs.keys()].filter((k) => k.startsWith(prefix)).map((k) => ({ pathname: k, url: k })), hasMore: false }; },
