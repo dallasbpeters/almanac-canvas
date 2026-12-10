@@ -467,6 +467,45 @@
       overflow-wrap: anywhere;
     }
 
+    .c .tag {
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 0 4px;
+      margin-left: 6px;
+    }
+
+    .c .replies {
+      margin: 8px 0 0 12px;
+      padding-left: 10px;
+      border-left: 2px solid var(--line);
+      display: grid;
+      gap: 8px;
+    }
+
+    .c .replybtn {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+
+    .c .replybtn:hover {
+      color: var(--accent);
+    }
+
+    .c form.rf {
+      border-top: 0;
+      padding: 8px 0 0;
+    }
+
+    .c form.rf textarea {
+      min-height: 56px;
+    }
+
     .empty {
       color: var(--muted);
       padding: 16px 0;
@@ -1192,7 +1231,7 @@
         if (typeof m.title === 'string') { document.title = m.title; $('title').textContent = m.title; }
         if (typeof m.editsEnabled === 'boolean') editsEnabled = m.editsEnabled;
         if (typeof m.movesEnabled === 'boolean') movesEnabled = m.movesEnabled;
-        if (typeof m.commentsEnabled === 'boolean' && m.commentsEnabled !== commentsEnabled) { commentsEnabled = m.commentsEnabled; commentsForm(); }
+        if (typeof m.commentsEnabled === 'boolean' && m.commentsEnabled !== commentsEnabled) { commentsEnabled = m.commentsEnabled; commentsForm(); list(); }
       }
 
       async function fetchDoc() {
@@ -1679,14 +1718,63 @@
         $('toggle').textContent = `Comments (${comments.length})`;
         const box = $('list');
         if (!shown.length) { box.innerHTML = `<p class="empty">${filterNode ? 'No comments on this card yet.' : 'No comments yet.'}</p>`; return; }
-        box.innerHTML = shown.map((c) => {
+        // Threads: each first comment, with its replies under it. A reply whose first comment
+        // is gone shows on its own.
+        const ids = new Set(comments.map((c) => c.id));
+        const roots = shown.filter((c) => !c.parentId || !ids.has(c.parentId));
+        const repliesTo = (id) => shown.filter((c) => c.parentId === id);
+        const head = (c) => `<span class="who">${esc(c.name)}</span>${c.owner ? '<span class="tag">Owner</span>' : ''}<span class="when">${esc(ago(c.createdAt))}</span>`;
+        const keepScroll = replyTo ? box.scrollTop : null;
+        const hadFocus = document.activeElement?.id === 'rtext';
+        box.innerHTML = roots.map((c) => {
           const n = c.nodeId && item(c.nodeId);
-          return `<div class="c"><span class="who">${esc(c.name)}</span><span class="when">${esc(ago(c.createdAt))}</span>`
+          const rs = repliesTo(c.id);
+          return `<div class="c" data-id="${esc(c.id)}">${head(c)}`
             + (n ? `<br><button type="button" class="on" data-node="${esc(n.id)}">On: ${esc(itemLabel(n))}</button>` : '')
-            + `<div class="txt">${esc(c.text)}</div></div>`;
+            + `<div class="txt">${esc(c.text)}</div>`
+            + (rs.length ? `<div class="replies">${rs.map((r) => `<div>${head(r)}<div class="txt">${esc(r.text)}</div></div>`).join('')}</div>` : '')
+            + (!commentsEnabled ? '' : replyTo === c.id ? replyFormHTML() : `<button type="button" class="replybtn" data-reply="${esc(c.id)}">Reply</button>`)
+            + '</div>';
         }).join('');
         for (const b of box.querySelectorAll('.on')) b.onclick = () => focusNode(b.dataset.node);
-        if (!filterNode) box.scrollTop = box.scrollHeight;
+        for (const b of box.querySelectorAll('.replybtn')) b.onclick = () => openReply(b.dataset.reply);
+        wireReply(hadFocus);
+        if (keepScroll !== null) box.scrollTop = keepScroll;
+        else if (!filterNode) box.scrollTop = box.scrollHeight;
+      }
+
+      // MARK: Replies. The open reply survives the comment refresh every 15 seconds.
+      let replyTo = null, replyDraft = '';
+      function replyFormHTML() {
+        const named = (store.get('canvasCommentName') || '').trim();
+        return `<form class="rf" id="rform" autocomplete="on">`
+          + (named ? '' : `<input id="rname" name="name" placeholder="Your name" maxlength="80" required>`)
+          + `<textarea id="rtext" placeholder="Reply" maxlength="4000" required aria-label="Reply">${esc(replyDraft)}</textarea>`
+          + `<div class="row"><span class="err" id="rerr" role="alert"></span><span><button type="button" id="rcancel">Cancel</button> <button class="primary" type="submit" id="rsend">Reply</button></span></div></form>`;
+      }
+      function openReply(id) { replyTo = id; replyDraft = ''; list(); $('rtext')?.focus(); }
+      function wireReply(refocus) {
+        const f = $('rform'); if (!f) return;
+        const t = $('rtext');
+        t.oninput = () => { replyDraft = t.value; };
+        t.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); f.requestSubmit(); } if (e.key === 'Escape') { replyTo = null; list(); } };
+        $('rcancel').onclick = () => { replyTo = null; replyDraft = ''; list(); };
+        if (refocus) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+        f.onsubmit = async (e) => {
+          e.preventDefault(); $('rerr').textContent = '';
+          const name = ($('rname')?.value || store.get('canvasCommentName') || '').trim(), text = t.value.trim();
+          if (!name || !text) { $('rerr').textContent = 'Add your name and a reply.'; return; }
+          store.set('canvasCommentName', name); if ($('name')) $('name').value = name;
+          $('rsend').disabled = true;
+          try {
+            const r = await fetch(`${api}/comments`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text, parentId: replyTo }),
+            });
+            const body = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(body.error || 'Could not post the reply.');
+            comments.push(body); replyTo = null; replyDraft = ''; list(); badges();
+          } catch (err) { $('rerr').textContent = err.message; $('rsend').disabled = false; }
+        };
       }
 
       function focusNode(nid) {
