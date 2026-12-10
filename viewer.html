@@ -815,6 +815,194 @@
         display: none;
       }
     }
+
+    /* Editing */
+    .node .author {
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    body:not(.board) .node:not(.editing) {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .node.editing {
+      padding: 0;
+      overflow: hidden;
+      cursor: text;
+    }
+
+    .node textarea.edit {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      resize: none;
+      padding: 12px 14px;
+      font: inherit;
+      color: var(--text);
+      background: transparent;
+      outline: none;
+    }
+
+    .node.connect-from {
+      outline: 3px dashed var(--accent);
+      outline-offset: 2px;
+    }
+
+    body.connecting .node[data-node] {
+      cursor: crosshair;
+    }
+
+    .rh {
+      position: absolute;
+      right: -8px;
+      bottom: -8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid var(--surface);
+      box-shadow: var(--shadow);
+      cursor: nwse-resize;
+      touch-action: none;
+      z-index: 2;
+    }
+
+    svg.edges path.hit {
+      stroke: transparent;
+      stroke-width: 18;
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+
+    svg.edges path.sel {
+      stroke: var(--accent);
+      stroke-width: 3;
+    }
+
+    #tools {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      max-width: calc(100% - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+      z-index: 5;
+    }
+
+    #tools[hidden] {
+      display: none;
+    }
+
+    #tools button {
+      min-height: 34px;
+      border-color: transparent;
+    }
+
+    #tools button:hover {
+      border-color: var(--line);
+    }
+
+    #tools .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+      padding: 0 6px;
+    }
+
+    #tools .danger {
+      color: var(--c1);
+    }
+
+    #toast {
+      position: absolute;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 6px 12px;
+      font-size: 12.5px;
+      color: var(--c1);
+      z-index: 6;
+      max-width: calc(100% - 32px);
+    }
+
+    #toast[hidden] {
+      display: none;
+    }
+
+    .bcard .author {
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .addcard {
+      margin: 0 10px 10px;
+      border-style: dashed;
+      color: var(--muted);
+      background: transparent;
+      text-align: left;
+    }
+
+    .addform {
+      margin: 0 10px 10px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .addform input,
+    #cardForm input,
+    #cardForm textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 9px;
+      width: 100%;
+    }
+
+    #cardForm textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    #mover {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    #mover .mrow {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    #mover .mrow[hidden],
+    #mover[hidden],
+    #cardForm[hidden] {
+      display: none;
+    }
+
+    #cardForm {
+      display: grid;
+      gap: 6px;
+    }
   </style>
 </head>
 
@@ -827,6 +1015,8 @@
   <main id="stage" aria-label="Canvas">
     <div id="world"></div>
     <div id="msg">Loading the canvas…</div>
+    <div id="tools" hidden></div>
+    <div id="toast" role="alert" hidden></div>
     <div id="zoom">
       <button type="button" id="zout" aria-label="Zoom out">−</button>
       <button type="button" id="zfit" aria-label="Fit to screen">⤢</button>
@@ -841,32 +1031,44 @@
       <p class="empty">No comments yet.</p>
     </div>
     <div id="mover" hidden>
-      <label for="moveTo">Move to</label>
-      <select id="moveTo"></select>
+      <div class="mrow"><label for="moveTo">Move to</label><select id="moveTo"></select></div>
+      <div class="mrow" id="cardActions" hidden><button type="button" id="cardEdit">Edit card</button><button type="button" id="cardDelete">Delete</button></div>
+      <div id="cardForm" hidden>
+        <input id="cardTitle" maxlength="500" placeholder="Title" aria-label="Card title">
+        <textarea id="cardNotes" maxlength="20000" placeholder="Notes (Markdown)" aria-label="Card notes"></textarea>
+        <div class="row"><button type="button" id="cardCancel">Cancel</button><button type="button" class="primary" id="cardSave">Save</button></div>
+      </div>
       <span class="err" id="moveerr" role="alert"></span>
     </div>
     <form id="form" autocomplete="on">
       <div class="chip" id="chip"><span id="chiptext"></span><button type="button" id="chipx"
           aria-label="Comment on the whole canvas">×</button></div>
-      <p class="note" id="hint">Tip: click a card to comment on it or move it.</p>
+      <p class="note" id="hint">Tip: click a card to comment on it.</p>
       <input id="name" name="name" placeholder="Your name" maxlength="80" required>
       <textarea id="text" name="text" placeholder="Add a comment" maxlength="4000" required></textarea>
       <div class="row"><span class="err" id="err" role="alert"></span><button class="primary" type="submit"
           id="send">Comment</button></div>
     </form>
   </aside>
-  <script>
+  <script type="module">
+    import { applyOp, placeOf } from '/lib/ops.js';
+
     (() => {
       const id = location.pathname.split('/').filter(Boolean).pop();
+      const api = `/api/canvases/${encodeURIComponent(id)}`;
       const $ = (s) => document.getElementById(s);
       const stage = $('stage'), world = $('world');
       const PRESET = { '1': 'var(--c1)', '2': 'var(--c2)', '3': 'var(--c3)', '4': 'var(--c4)', '5': 'var(--c5)', '6': 'var(--c6)' };
       let canvas = null, board = null, comments = [], selected = null, filterNode = null, commentsEnabled = true, movesEnabled = false, dragging = null;
+      let editsEnabled = false, kind = 'canvas';
       const view = { x: 0, y: 0, k: 1 };
       const nodeEls = new Map();
 
       const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
-      $('name').value = store.get('canvasCommentName') || '';
+      if ($('name')) $('name').value = store.get('canvasCommentName') || '';
+      const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const client = newId();
+      const clone = (v) => JSON.parse(JSON.stringify(v));
 
       // Notes written in Almanac Desk use Obsidian syntax: [[task:id]] chips, [[wiki links]], and > [!type] callouts.
       const wiki = (s) => String(s || '')
@@ -900,16 +1102,151 @@
         if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`;
         if (s < 86400) return `${Math.floor(s / 3600)} h ago`; return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
       };
+      let toastTimer = null;
+      function toast(text) {
+        const t = $('toast'); t.textContent = text; t.hidden = false;
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
+      }
 
-      // A comment points at a canvas node or a board card; both answer to an id.
+      // The name shown on comments and on cards you add.
+      function myName(ask) {
+        let n = ($('name')?.value || store.get('canvasCommentName') || '').trim();
+        if (!n && ask) {
+          n = (prompt('Your name, shown on cards you add:') || '').trim().slice(0, 80);
+          if (n) { store.set('canvasCommentName', n); if ($('name')) $('name').value = n; }
+        }
+        return n;
+      }
+      // Cards added from this browser, which can be deleted without asking.
+      const mineKey = `canvasMine:${id}`;
+      const mine = new Set((store.get(mineKey) || '').split(',').filter(Boolean));
+      const remember = (cid) => { mine.add(cid); store.set(mineKey, [...mine].slice(-500).join(',')); };
+
+      // MARK: Live sync
+      // `base` is the shared copy as of `appliedSeq`; `pending` are this page's edits on their way.
+      // What shows is base + pending. Polling the change log moves base forward; an edit leaves
+      // pending once its own entry comes back in the log.
+      let base = null, appliedSeq = 0, pending = [], sending = false, lastChange = Date.now(), pollTimer = null;
+
+      function rebuild() {
+        const doc = clone(base);
+        for (const p of pending) applyOp(doc, p.op);
+        if (kind === 'board') board = doc; else { canvas = doc; if (draft) canvas.nodes.push(draft); }
+        if (kind === 'board') renderBoard(); else render();
+        if (selected && !(kind === 'board' ? placeOf(board, selected) : canvas.nodes.some((n) => n.id === selected))) select(null);
+        if (selectedEdge && !canvas?.edges.some((e) => e.id === selectedEdge)) { selectedEdge = null; }
+        tools();
+      }
+
+      function submit(op) {
+        if (!editsEnabled && op.type !== 'card.move') { toast(`Editing is turned off for this ${kind}.`); return; }
+        pending.push({ op, opId: newId() });
+        lastChange = Date.now();
+        rebuild();
+        flush();
+      }
+
+      async function flush() {
+        if (sending) return;
+        const p = pending.find((x) => !x.sent);
+        if (!p) return;
+        sending = true; p.sent = true;
+        try {
+          const r = await fetch(`${api}/ops`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ op: p.op, opId: p.opId, client, name: myName(false) || undefined, after: appliedSeq }),
+          });
+          const body = await r.json().catch(() => ({}));
+          if (!r.ok) throw Object.assign(new Error(body.error || 'Could not save that change.'), { status: r.status });
+          p.seq = body.seq;
+          await ingest(body);
+        } catch (err) {
+          pending = pending.filter((x) => x !== p);
+          toast(err.message || 'Could not save that change.');
+          rebuild();
+          if (err.status === 409) poll();
+        } finally {
+          sending = false;
+          if (pending.some((x) => !x.sent)) flush();
+        }
+      }
+
+      async function ingest(log) {
+        if (!log || !base) return;
+        if (log.gap) { await reloadDoc(); return; }
+        let changed = false;
+        for (const o of log.ops || []) {
+          if (o.seq <= appliedSeq) continue;
+          if (o.seq > appliedSeq + 1) { await reloadDoc(); return; }
+          if (o.type === 'reset') { await reloadDoc(); return; }
+          if (o.type === 'meta') applyMeta(o.set || {});
+          else applyOp(base, o);
+          appliedSeq = o.seq;
+          pending = pending.filter((p) => p.opId !== o.opId || !o.opId);
+          changed = true;
+        }
+        if (changed) { lastChange = Date.now(); rebuild(); }
+      }
+
+      function applyMeta(m) {
+        if (typeof m.title === 'string') { document.title = m.title; $('title').textContent = m.title; }
+        if (typeof m.editsEnabled === 'boolean') editsEnabled = m.editsEnabled;
+        if (typeof m.movesEnabled === 'boolean') movesEnabled = m.movesEnabled;
+        if (typeof m.commentsEnabled === 'boolean' && m.commentsEnabled !== commentsEnabled) { commentsEnabled = m.commentsEnabled; commentsForm(); }
+      }
+
+      async function fetchDoc() {
+        const r = await fetch(api, { cache: 'no-store' });
+        if (!r.ok) throw new Error(r.status === 404 ? 'This canvas is not shared, or the link is wrong.' : 'Could not load the canvas.');
+        return r.json();
+      }
+
+      async function reloadDoc() {
+        try {
+          const data = await fetchDoc();
+          adopt(data);
+          pending = pending.filter((p) => !p.seq || p.seq > appliedSeq);
+          rebuild();
+        } catch { }
+      }
+
+      function adopt(data) {
+        base = clone(data.kind === 'board' ? data.board : data.canvas);
+        appliedSeq = data.opSeq || 0;
+        applyMeta({ title: data.title, editsEnabled: data.editsEnabled ?? (data.kind === 'board' && data.movesEnabled !== false), movesEnabled: data.kind === 'board' ? data.movesEnabled !== false : false, commentsEnabled: data.commentsEnabled });
+      }
+
+      async function poll() {
+        clearTimeout(pollTimer);
+        if (!document.hidden && !busy()) {
+          try {
+            const r = await fetch(`${api}/ops?after=${appliedSeq}`, { cache: 'no-store' });
+            if (r.ok) await ingest(await r.json());
+            else if (r.status === 404 && (await fetch(api, { cache: 'no-store' })).status === 404) { $('title').textContent = 'No longer shared'; return; }
+          } catch { }
+        }
+        // Every 2 s while the tab shows; 5 s after five quiet minutes; 30 s when hidden.
+        const idle = Date.now() - lastChange > 5 * 60_000;
+        pollTimer = setTimeout(poll, document.hidden ? 30_000 : idle ? 5_000 : 2_000);
+      }
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastChange = Date.now(); poll(); } });
+      // Don't swap the cards out from under a drag.
+      const busy = () => !!(gesture?.moved || dragging || touch?.active);
+
+      // MARK: Comments point at a canvas node or a board card; both answer to an id.
       function item(nid) {
         if (board) { for (const c of board.columns) { const k = c.cards.find((x) => x.id === nid); if (k) return k; } return null; }
         return canvas.nodes.find((x) => x.id === nid) || null;
       }
       const itemLabel = (n) => board ? ((n.title || 'card').split('\n')[0].slice(0, 48)) : label(n);
+      const byLine = (n) => n.almanacAuthor ? `<div class="author">Added by ${esc(n.almanacAuthor)}</div>` : '';
 
+      // MARK: Board
+      let addingTo = null;
       function renderBoard() {
         const old = $('cols'), scroll = { x: stage.scrollLeft, y: stage.scrollTop, cols: old ? [...old.querySelectorAll('.cards')].map((c) => c.scrollTop) : [] };
+        const typing = old?.querySelector('.addform input');
+        const typed = typing ? { col: addingTo, value: typing.value, focus: document.activeElement === typing } : null;
         old?.remove();
         const box = document.createElement('div'); box.id = 'cols'; nodeEls.clear();
         for (const c of board.columns) {
@@ -920,7 +1257,7 @@
           if (!c.cards.length) list.innerHTML = '<p class="none">No cards</p>';
           for (const k of c.cards) {
             const el = document.createElement('div'); el.className = 'bcard'; el.dataset.node = k.id;
-            el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Comment on: ${itemLabel(k)}`);
+            el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Open: ${itemLabel(k)}`);
             const kc = colorOf(k.color); if (kc) { el.classList.add('colored'); el.style.setProperty('--nc', kc); }
             const cl = Array.isArray(k.checklist) ? k.checklist : [];
             const doneCount = cl.filter((i) => i.done).length;
@@ -928,9 +1265,11 @@
             const links = (Array.isArray(k.links) ? k.links : []).filter((l) => /^https?:\/\//i.test(l.url));
             el.innerHTML = `<div class="t">${esc(k.title || 'Untitled')}</div>` + (k.notes ? `<div class="md">${md(k.notes)}</div>` : '')
               + (links.length ? `<div class="links">${links.map((l) => `<a href="${esc(l.url)}" title="${esc(l.url)}">${esc(linkLabel(l))}</a>`).join('')}</div>` : '')
-              + (cl.length ? `<ul class="cl" aria-label="Checklist, ${doneCount} of ${cl.length} done">${cl.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${esc(i.text)}</span></li>`).join('')}</ul><div class="prog">${doneCount}/${cl.length} done</div>` : '');
+              + (cl.length ? `<ul class="cl" aria-label="Checklist, ${doneCount} of ${cl.length} done">${cl.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${esc(i.text)}</span></li>`).join('')}</ul><div class="prog">${doneCount}/${cl.length} done</div>` : '')
+              + byLine(k);
             el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', (e) => e.stopPropagation()); });
             el.addEventListener('click', () => { if (!skipClick) select(k.id); });
+            el.addEventListener('dblclick', () => { if (editsEnabled) { select(k.id); openCardForm(); } });
             if (movesEnabled) {
               el.draggable = true;
               el.addEventListener('dragstart', (e) => { dragging = k.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k.id); });
@@ -940,7 +1279,9 @@
             el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k.id); } });
             list.appendChild(el); nodeEls.set(k.id, { wrap: el, el });
           }
-          col.appendChild(list); box.appendChild(col);
+          col.appendChild(list);
+          if (editsEnabled) col.appendChild(addCardUI(c.id, typed && typed.col === c.id ? typed : null));
+          box.appendChild(col);
         }
         stage.appendChild(box);
         stage.scrollLeft = scroll.x; stage.scrollTop = scroll.y;
@@ -948,6 +1289,31 @@
         if (selected) nodeEls.get(selected)?.el.classList.add('selected');
         badges();
         mover();
+      }
+
+      // "+ Add a card" under a column: a title, then Enter.
+      function addCardUI(colId, typed) {
+        if (addingTo !== colId) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'addcard'; b.textContent = '+ Add a card';
+          b.onclick = () => { addingTo = colId; renderBoard(); stage.querySelector('.addform input')?.focus(); };
+          return b;
+        }
+        const f = document.createElement('form'); f.className = 'addform';
+        f.innerHTML = '<input maxlength="500" placeholder="Card title" aria-label="New card title"><div class="row"><button type="button" class="cancel">Cancel</button><button class="primary" type="submit">Add</button></div>';
+        const input = f.querySelector('input');
+        if (typed) { input.value = typed.value; if (typed.focus) setTimeout(() => input.focus(), 0); }
+        f.querySelector('.cancel').onclick = () => { addingTo = null; renderBoard(); };
+        input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { addingTo = null; renderBoard(); } });
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = input.value.trim(); if (!title) return;
+          const author = myName(true);
+          const cid = newId(); remember(cid);
+          input.value = '';
+          submit({ type: 'card.add', columnId: colId, before: null, card: { id: cid, title, ...(author ? { almanacAuthor: author } : {}) } });
+          setTimeout(() => stage.querySelector('.addform input')?.focus(), 0);
+        });
+        return f;
       }
 
       // Moving cards: drag between columns, or pick a column under "Move to".
@@ -1033,55 +1399,51 @@
       document.addEventListener('touchcancel', () => endTouch(false));
       document.addEventListener('contextmenu', (e) => { if (touch?.active || (e.target.closest?.('.bcard') && !e.target.closest('a'))) e.preventDefault(); });
 
-      function place(b, cardId) {
-        for (const c of b.columns) { const i = c.cards.findIndex((k) => k.id === cardId); if (i >= 0) return { col: c.id, next: c.cards[i + 1]?.id || null }; }
-        return null;
-      }
-      function moveLocal(b, cardId, toColumn, before) {
-        const target = b.columns.find((c) => c.id === toColumn); if (!target) return false;
-        let card = null;
-        for (const c of b.columns) { const i = c.cards.findIndex((k) => k.id === cardId); if (i >= 0) { [card] = c.cards.splice(i, 1); break; } }
-        if (!card) return false;
-        const at = before ? target.cards.findIndex((k) => k.id === before) : -1;
-        if (at >= 0) target.cards.splice(at, 0, card); else target.cards.push(card);
-        return true;
-      }
-      async function moveTo(cardId, toColumn, before) {
-        const was = place(board, cardId); if (!was || (was.col === toColumn && was.next === before)) return;
-        const snapshot = JSON.stringify(board);
-        if (!moveLocal(board, cardId, toColumn, before)) return;
-        $('moveerr').textContent = ''; renderBoard();
-        try {
-          const name = $('name').value.trim() || undefined;
-          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}/moves`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cardId, toColumn, before, name }),
-          });
-          const body = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(body.error || 'Could not move the card.');
-          board = body.board; renderBoard();
-        } catch (err) {
-          board = JSON.parse(snapshot); renderBoard();
-          $('panel').classList.add('open'); $('mover').hidden = false; $('moveerr').textContent = err.message;
-        }
+      function moveTo(cardId, toColumn, before) {
+        const was = placeOf(board, cardId); if (!was || (was.col === toColumn && was.next === before)) return;
+        if (!movesEnabled) return;
+        $('moveerr').textContent = '';
+        submit({ type: 'card.move', id: cardId, toColumn, before });
       }
       function mover() {
         const box = $('mover'), sel = $('moveTo');
-        const at = movesEnabled && selected ? place(board, selected) : null;
-        box.hidden = !at; if (!at) return;
+        const at = selected ? placeOf(board, selected) : null;
+        box.hidden = !at || !(movesEnabled || editsEnabled); if (box.hidden) { $('cardForm').hidden = true; return; }
+        sel.parentElement.hidden = !movesEnabled;
         sel.innerHTML = board.columns.map((c) => `<option value="${esc(c.id)}">${esc(c.title || 'Untitled')}</option>`).join('');
         sel.value = at.col;
+        $('cardActions').hidden = !editsEnabled || !$('cardForm').hidden;
       }
       $('moveTo').addEventListener('change', (e) => { if (selected) moveTo(selected, e.target.value, null); });
-      async function refreshBoard() {
-        if (!board || dragging || document.hidden) return;
-        try {
-          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}`, { cache: 'no-store' });
-          if (!r.ok) return;
-          const data = await r.json();
-          if (data.board && JSON.stringify(data.board) !== JSON.stringify(board)) { board = data.board; renderBoard(); }
-        } catch { }
+      function openCardForm() {
+        const k = selected && item(selected); if (!k || !editsEnabled) return;
+        $('cardTitle').value = k.title || ''; $('cardNotes').value = k.notes || '';
+        $('cardForm').hidden = false; $('cardActions').hidden = true; $('panel').classList.add('open');
+        $('cardTitle').focus();
+      }
+      function closeCardForm() { $('cardForm').hidden = true; mover(); }
+      $('cardEdit').onclick = openCardForm;
+      $('cardCancel').onclick = closeCardForm;
+      $('cardSave').onclick = () => {
+        const k = selected && item(selected); if (!k) return closeCardForm();
+        const title = $('cardTitle').value.trim(), notes = $('cardNotes').value;
+        if (!title) { $('moveerr').textContent = 'Give the card a title.'; return; }
+        const set = {};
+        if (title !== (k.title || '')) set.title = title;
+        if (notes !== (k.notes || '')) set.notes = notes.trim() ? notes : null;
+        closeCardForm();
+        if (Object.keys(set).length) submit({ type: 'card.update', id: k.id, set });
+      };
+      $('cardDelete').onclick = () => deleteCard(selected);
+
+      function deleteCard(cid) {
+        const n = cid && item(cid); if (!n || !editsEnabled) return;
+        if (!mine.has(cid) && !confirm(`Delete “${itemLabel(n)}” for everyone?`)) return;
+        select(null);
+        submit(kind === 'board' ? { type: 'card.delete', id: cid } : { type: 'node.delete', id: cid });
       }
 
+      // MARK: Canvas
       function apply() { world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`; }
 
       function bounds() {
@@ -1101,6 +1463,7 @@
         const k = Math.min(4, Math.max(0.08, view.k * f)); f = k / view.k;
         view.x = cx - (cx - view.x) * f; view.y = cy - (cy - view.y) * f; view.k = k; apply();
       }
+      const toWorld = (clientX, clientY) => { const r = stage.getBoundingClientRect(); return { x: (clientX - r.left - view.x) / view.k, y: (clientY - r.top - view.y) / view.k }; };
 
       function anchor(n, side) {
         const cx = n.x + n.width / 2, cy = n.y + n.height / 2;
@@ -1111,53 +1474,105 @@
         return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top');
       }
 
+      // Editing state: the card being typed in, a card being placed, and a drag or resize in progress.
+      let editing = null, draft = null, override = null, connectFrom = null, selectedEdge = null;
+      const textEditable = (n) => n && n.type === 'text' && !n.almanacSource;
+      const geom = (n) => (override && override.id === n.id ? { ...n, ...override } : n);
+
+      // Updates the cards in place (keyed by id), so a card being typed in or dragged stays put.
       function render() {
-        world.innerHTML = ''; nodeEls.clear();
-        const byId = new Map(canvas.nodes.map((n) => [n.id, n]));
-        const ordered = [...canvas.nodes].sort((a, b) => (a.type === 'group' ? 0 : 1) - (b.type === 'group' ? 0 : 1));
+        const nodes = canvas.nodes.map(geom);
+        const ordered = [...nodes].sort((a, b) => (a.type === 'group' ? 0 : 1) - (b.type === 'group' ? 0 : 1));
+        const keep = new Set(ordered.map((n) => n.id));
+        for (const [nid, e] of nodeEls) if (!keep.has(nid)) { e.wrap.remove(); nodeEls.delete(nid); if (editing === nid) editing = null; }
         for (const n of ordered) {
-          const wrap = document.createElement('div');
-          wrap.className = 'nodewrap';
-          Object.assign(wrap.style, { left: `${n.x}px`, top: `${n.y}px`, width: `${n.width}px`, height: `${n.height}px` });
-          const el = document.createElement('div');
-          el.className = `node${n.type === 'group' ? ' group' : ''}`;
-          Object.assign(el.style, { left: 0, top: 0, width: '100%', height: '100%' });
-          const col = colorOf(n.color); if (col) { el.classList.add('colored'); el.style.setProperty('--nc', col); }
-          if (n.type === 'text') el.innerHTML = `<div class="md">${md(n.text)}</div>`;
-          else if (n.type === 'link') el.innerHTML = `<div class="md"><p><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.url)}</a></p></div>`;
-          else if (n.type === 'file' && typeof n.dataUrl === 'string' && n.dataUrl.startsWith('data:image/')) el.innerHTML = `<img alt="${esc(n.file || 'image')}" src="${esc(n.dataUrl)}">`;
-          else if (n.type === 'file') el.innerHTML = `<div class="md"><p>📎 ${esc((n.file || '').split('/').pop())}</p></div>`;
-          else if (n.type === 'group') el.innerHTML = n.label ? `<div class="glabel">${esc(n.label)}</div>` : '';
-          if (n.type !== 'group') {
-            el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Comment on: ${label(n)}`);
-            el.dataset.node = n.id;
-            el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.id); } });
+          let e = nodeEls.get(n.id);
+          if (!e) {
+            const wrap = document.createElement('div'); wrap.className = 'nodewrap';
+            const el = document.createElement('div');
+            Object.assign(el.style, { left: 0, top: 0, width: '100%', height: '100%' });
+            wrap.appendChild(el);
+            if (n.type === 'group') world.insertBefore(wrap, world.querySelector('.nodewrap')); else world.appendChild(wrap);
+            e = { wrap, el, key: null }; nodeEls.set(n.id, e);
           }
-          el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
-          wrap.appendChild(el); world.appendChild(wrap); nodeEls.set(n.id, { wrap, el });
+          Object.assign(e.wrap.style, { left: `${n.x}px`, top: `${n.y}px`, width: `${n.width}px`, height: `${n.height}px` });
+          const key = JSON.stringify([n.type, n.text, n.url, n.file, n.dataUrl?.length, n.color, n.label, n.almanacAuthor, editing === n.id]);
+          if (e.key !== key && !(editing === n.id && e.el.querySelector('textarea.edit'))) { e.key = key; fill(e.el, n); }
+          e.el.classList.toggle('selected', n.id === selected);
+          e.el.classList.toggle('connect-from', n.id === connectFrom);
+          e.wrap.querySelector('.rh')?.remove();
+          if (editsEnabled && n.id === selected && n.type !== 'group' && editing !== n.id) {
+            const h = document.createElement('div'); h.className = 'rh'; h.setAttribute('aria-hidden', 'true'); e.wrap.appendChild(h);
+          }
         }
+        drawEdges();
+        badges();
+      }
+
+      function fill(el, n) {
+        el.className = `node${n.type === 'group' ? ' group' : ''}`;
+        el.style.removeProperty('--nc');
+        const col = colorOf(n.color); if (col) { el.classList.add('colored'); el.style.setProperty('--nc', col); }
+        if (editing === n.id) {
+          el.classList.add('editing');
+          el.innerHTML = '<textarea class="edit" aria-label="Card text (Markdown)" placeholder="Write in Markdown"></textarea>';
+          const ta = el.querySelector('textarea'); ta.value = n.text || '';
+          ta.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
+            else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); finishEdit(true); }
+            e.stopPropagation();
+          });
+          ta.addEventListener('blur', () => finishEdit(true));
+          const focus = () => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); };
+          if (ta.isConnected) focus(); else setTimeout(focus, 0);
+          return;
+        }
+        if (n.type === 'text') el.innerHTML = `<div class="md">${md(n.text)}</div>${byLine(n)}`;
+        else if (n.type === 'link') el.innerHTML = `<div class="md"><p><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.url)}</a></p></div>`;
+        else if (n.type === 'file' && typeof n.dataUrl === 'string' && n.dataUrl.startsWith('data:image/')) el.innerHTML = `<img alt="${esc(n.file || 'image')}" src="${esc(n.dataUrl)}" draggable="false">`;
+        else if (n.type === 'file') el.innerHTML = `<div class="md"><p>📎 ${esc((n.file || '').split('/').pop())}</p></div>`;
+        else if (n.type === 'group') el.innerHTML = n.label ? `<div class="glabel">${esc(n.label)}</div>` : '';
+        if (n.type !== 'group') {
+          el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `Card: ${label(n)}`);
+          el.dataset.node = n.id;
+          el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.id); } };
+        }
+        el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+      }
+
+      function drawEdges() {
+        world.querySelector('svg.edges')?.remove();
+        const nodes = canvas.nodes.map(geom);
+        const byId = new Map(nodes.map((n) => [n.id, n]));
         const b = bounds(), svgNS = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(svgNS, 'svg'); svg.classList.add('edges');
-        Object.assign(svg.style, { left: `${b.x}px`, top: `${b.y}px` }); svg.setAttribute('width', b.w); svg.setAttribute('height', b.h);
+        const pad = 200;
+        Object.assign(svg.style, { left: `${b.x - pad}px`, top: `${b.y - pad}px` }); svg.setAttribute('width', b.w + pad * 2); svg.setAttribute('height', b.h + pad * 2);
+        const ox = b.x - pad, oy = b.y - pad;
         svg.innerHTML = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted);stroke:none"/></marker></defs>`;
         for (const e of canvas.edges) {
           const a = byId.get(e.fromNode), c = byId.get(e.toNode); if (!a || !c) continue;
           const p = anchor(a, e.fromSide || autoSide(a, c)), q = anchor(c, e.toSide || autoSide(c, a)); if (!p || !q) continue;
           const d = Math.max(40, Math.hypot(q[0] - p[0], q[1] - p[1]) / 3);
+          const dpath = `M${p[0] - ox},${p[1] - oy} C${p[0] - ox + p[2] * d},${p[1] - oy + p[3] * d} ${q[0] - ox + q[2] * d},${q[1] - oy + q[3] * d} ${q[0] - ox},${q[1] - oy}`;
           const path = document.createElementNS(svgNS, 'path');
-          path.setAttribute('d', `M${p[0] - b.x},${p[1] - b.y} C${p[0] - b.x + p[2] * d},${p[1] - b.y + p[3] * d} ${q[0] - b.x + q[2] * d},${q[1] - b.y + q[3] * d} ${q[0] - b.x},${q[1] - b.y}`);
+          path.setAttribute('d', dpath);
           const col = colorOf(e.color); if (col) path.style.stroke = col;
+          if (e.id === selectedEdge) path.classList.add('sel');
           if ((e.toEnd || 'arrow') === 'arrow') path.setAttribute('marker-end', 'url(#ar)');
           if (e.fromEnd === 'arrow') path.setAttribute('marker-start', 'url(#ar)');
           svg.appendChild(path);
+          if (editsEnabled) {
+            const hit = document.createElementNS(svgNS, 'path'); hit.setAttribute('d', dpath); hit.classList.add('hit'); hit.dataset.edge = e.id;
+            svg.appendChild(hit);
+          }
           if (e.label) {
             const t = document.createElementNS(svgNS, 'text');
-            t.setAttribute('x', (p[0] + q[0]) / 2 - b.x); t.setAttribute('y', (p[1] + q[1]) / 2 - b.y - 6); t.setAttribute('text-anchor', 'middle');
+            t.setAttribute('x', (p[0] + q[0]) / 2 - ox); t.setAttribute('y', (p[1] + q[1]) / 2 - oy - 6); t.setAttribute('text-anchor', 'middle');
             t.textContent = e.label; svg.appendChild(t);
           }
         }
         world.prepend(svg);
-        badges();
       }
 
       function badges() {
@@ -1170,15 +1585,88 @@
         }
       }
 
+      // Adding and editing text cards.
+      function addCardAt(x, y) {
+        if (!editsEnabled) return;
+        finishEdit(true);
+        draft = { id: newId(), type: 'text', text: '', x: Math.round(x - 130), y: Math.round(y - 50), width: 260, height: 120 };
+        editing = draft.id; selected = draft.id; selectedEdge = null;
+        rebuild();
+      }
+      function startEdit(nid) {
+        const n = canvas.nodes.find((x) => x.id === nid);
+        if (!editsEnabled || !textEditable(n)) return;
+        finishEdit(true);
+        editing = nid; selected = nid; render(); tools();
+      }
+      function finishEdit(save) {
+        if (!editing) return;
+        const nid = editing, ta = nodeEls.get(nid)?.el.querySelector('textarea.edit');
+        const text = ta ? ta.value : null;
+        editing = null;
+        if (draft && draft.id === nid) {
+          const d = draft; draft = null;
+          if (save && text && text.trim()) {
+            const author = myName(true);
+            remember(d.id);
+            submit({ type: 'node.add', node: { ...d, text, ...(author ? { almanacAuthor: author } : {}) } });
+          } else { selected = null; rebuild(); }
+          return;
+        }
+        const n = canvas.nodes.find((x) => x.id === nid);
+        if (save && n && text !== null && text !== (n.text || '')) submit({ type: 'node.update', id: nid, set: { text } });
+        else rebuild();
+      }
+
+      // The toolbar over the canvas: add a card, and actions for the selected card or connection.
+      function tools() {
+        const t = $('tools');
+        if (kind !== 'canvas' || !editsEnabled) { t.hidden = true; return; }
+        t.hidden = false;
+        const n = selected && canvas.nodes.find((x) => x.id === selected);
+        let html = '';
+        if (connectFrom) html = '<span class="hint">Tap the card to connect to</span><button type="button" data-a="cancel">Cancel</button>';
+        else if (editing) html = '<button type="button" data-a="done" class="primary">Done</button><button type="button" data-a="cancel-edit">Cancel</button>';
+        else if (selectedEdge) html = '<button type="button" data-a="del-edge" class="danger">Delete connection</button><button type="button" data-a="deselect">×</button>';
+        else if (n && n.type !== 'group') {
+          html = (textEditable(n) ? '<button type="button" data-a="edit">Edit</button>' : '')
+            + '<button type="button" data-a="connect">Connect</button><button type="button" data-a="delete" class="danger">Delete</button><button type="button" data-a="deselect" aria-label="Deselect">×</button>';
+        } else html = '<button type="button" data-a="add">+ Card</button><span class="hint">or double-click the board</span>';
+        t.innerHTML = html;
+      }
+      $('tools').addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+      $('tools').addEventListener('click', (e) => {
+        const a = e.target.closest('button')?.dataset.a; if (!a) return;
+        if (a === 'add') { const r = stage.getBoundingClientRect(), p = toWorld(r.left + r.width / 2, r.top + r.height / 2); addCardAt(p.x, p.y); }
+        else if (a === 'edit') startEdit(selected);
+        else if (a === 'done') finishEdit(true);
+        else if (a === 'cancel-edit') finishEdit(false);
+        else if (a === 'connect') { connectFrom = selected; document.body.classList.add('connecting'); render(); tools(); }
+        else if (a === 'cancel') cancelConnect();
+        else if (a === 'delete') deleteCard(selected);
+        else if (a === 'del-edge') { const eid = selectedEdge; selectedEdge = null; submit({ type: 'edge.delete', id: eid }); }
+        else if (a === 'deselect') select(null);
+      });
+      function cancelConnect() { connectFrom = null; document.body.classList.remove('connecting'); render(); tools(); }
+      function connectTo(nid) {
+        const from = connectFrom; cancelConnect();
+        if (!from || from === nid) return;
+        const a = canvas.nodes.find((n) => n.id === from), b = canvas.nodes.find((n) => n.id === nid); if (!a || !b) return;
+        submit({ type: 'edge.add', edge: { id: newId(), fromNode: from, toNode: nid, fromSide: autoSide(a, b), toSide: autoSide(b, a), toEnd: 'arrow' } });
+      }
+      function selectEdge(eid) { select(null); selectedEdge = eid; drawEdges(); tools(); }
+
       function select(nid) {
-        selected = nid; filterNode = nid;
-        for (const [k, { el }] of nodeEls) el.classList.toggle('selected', k === nid);
+        if (editing && editing !== nid) finishEdit(true);
+        selected = nid; filterNode = nid; selectedEdge = null;
+        if (board) for (const [k, { el }] of nodeEls) el.classList.toggle('selected', k === nid);
         const n = nid && item(nid);
         $('chip').classList.toggle('show', !!nid); $('hint').hidden = !!nid;
         $('chiptext').textContent = nid && n ? `On card: ${itemLabel(n)}` : '';
-        $('panel').classList.add('open');
-        if (nid && commentsEnabled && !matchMedia('(pointer: coarse)').matches) $('text').focus({ preventScroll: true });
-        if (board) { $('moveerr').textContent = ''; mover(); }
+        if (nid && (board || matchMedia('(min-width: 761px)').matches)) $('panel').classList.add('open');
+        if (nid && commentsEnabled && $('text') && !matchMedia('(pointer: coarse)').matches && !(canvas && editsEnabled)) $('text').focus({ preventScroll: true });
+        if (board) { $('moveerr').textContent = ''; $('cardForm').hidden = true; mover(); }
+        else if (canvas) { render(); tools(); }
         list();
       }
       $('chipx').onclick = () => select(null);
@@ -1210,42 +1698,88 @@
         apply(); select(nid);
       }
 
-      // Pan, zoom, and card clicks
-      const pts = new Map(); let start = null, pinch = null, moved = false;
+      // Pan, zoom, card clicks, and (when editing is on) dragging and resizing cards.
+      // With a mouse, drag any card. On a touchscreen, tap a card first, then drag it; dragging
+      // an unselected card pans, so the board can still be moved around on a phone.
+      const pts = new Map(); let gesture = null, pinch = null;
       stage.addEventListener('pointerdown', (e) => {
-        if (board || e.target.closest('#zoom, a')) return;
-        pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false;
-        if (pts.size === 1) start = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
-        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: view.k }; }
+        if (board || e.target.closest('#zoom, #tools, #toast, a, textarea')) return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 2) {
+          const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: view.k };
+          if (override) { override = null; render(); }
+          gesture = null; return;
+        }
+        if (pts.size !== 1) return;
+        const cardEl = e.target.closest('.node[data-node]'), handle = e.target.closest('.rh');
+        const hid = (handle || cardEl)?.closest('.nodewrap') && [...nodeEls].find(([, v]) => v.wrap === (handle || cardEl).closest('.nodewrap'))?.[0];
+        const n = hid && canvas.nodes.find((x) => x.id === hid);
+        const base0 = { sx: e.clientX, sy: e.clientY, moved: false, pointerId: e.pointerId, target: e.target };
+        if (editsEnabled && handle && n) gesture = { ...base0, kind: 'resize', id: n.id, w0: n.width, h0: n.height };
+        else if (editsEnabled && n && n.type !== 'group' && !connectFrom && editing !== n.id && (e.pointerType === 'mouse' || selected === n.id)) gesture = { ...base0, kind: 'drag', id: n.id, x0: n.x, y0: n.y };
+        else gesture = { ...base0, kind: 'pan', vx: view.x, vy: view.y };
       });
       stage.addEventListener('pointermove', (e) => {
         if (!pts.has(e.pointerId)) return;
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.size === 2 && pinch) {
           const [a, b] = [...pts.values()], r = stage.getBoundingClientRect();
-          zoomAt((pinch.k * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d) / view.k, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); moved = true; return;
+          zoomAt((pinch.k * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d) / view.k, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); return;
         }
-        if (!start) return;
-        const dx = e.clientX - start.x, dy = e.clientY - start.y;
-        if (!moved && Math.hypot(dx, dy) < 5) return;
-        if (!moved) { moved = true; stage.setPointerCapture(e.pointerId); stage.classList.add('dragging'); }
-        view.x = start.vx + dx; view.y = start.vy + dy; apply();
+        const g = gesture; if (!g) return;
+        const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+        if (!g.moved && Math.hypot(dx, dy) < 5) return;
+        if (!g.moved) { g.moved = true; stage.setPointerCapture(e.pointerId); stage.classList.add('dragging'); }
+        if (g.kind === 'pan') { view.x = g.vx + dx; view.y = g.vy + dy; apply(); return; }
+        if (g.kind === 'drag') override = { id: g.id, x: Math.round(g.x0 + dx / view.k), y: Math.round(g.y0 + dy / view.k) };
+        else override = { id: g.id, width: Math.round(Math.max(80, g.w0 + dx / view.k)), height: Math.round(Math.max(40, g.h0 + dy / view.k)) };
+        const w = nodeEls.get(g.id)?.wrap, n = canvas.nodes.find((x) => x.id === g.id);
+        if (w && n) { const m = geom(n); Object.assign(w.style, { left: `${m.x}px`, top: `${m.y}px`, width: `${m.width}px`, height: `${m.height}px` }); drawEdges(); }
       });
       const end = (e) => {
-        const wasMove = moved; pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
-        if (!pts.size) { start = null; stage.classList.remove('dragging'); }
-        if (!wasMove && e.type === 'pointerup') {
-          const card = e.target.closest('.node[data-node]');
-          if (card) select(card.dataset.node); else if (e.target === stage || e.target === world) select(null);
+        if (!pts.has(e.pointerId)) return;
+        pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+        const g = gesture;
+        if (!pts.size) { gesture = null; stage.classList.remove('dragging'); }
+        if (!g || g.pointerId !== e.pointerId) return;
+        if (g.moved && (g.kind === 'drag' || g.kind === 'resize')) {
+          const o = override; override = null;
+          if (o && e.type === 'pointerup') {
+            const set = g.kind === 'drag' ? { x: o.x, y: o.y } : { width: o.width, height: o.height };
+            const n = canvas.nodes.find((x) => x.id === g.id);
+            if (draft && draft.id === g.id) { Object.assign(draft, set); rebuild(); }
+            else if (n && Object.keys(set).some((k) => set[k] !== n[k])) { lastChange = Date.now(); submit({ type: 'node.update', id: g.id, set }); }
+            else render();
+          } else render();
+          return;
         }
+        if (g.moved || e.type !== 'pointerup') return;
+        const card = g.target.closest?.('.node[data-node]'), edge = g.target.closest?.('path.hit');
+        if (connectFrom) { if (card) connectTo(card.dataset.node); else cancelConnect(); return; }
+        if (card) { if (selected !== card.dataset.node) select(card.dataset.node); }
+        else if (edge) selectEdge(edge.dataset.edge);
+        else if (g.target === stage || g.target === world || g.target.closest?.('svg.edges')) { if (editing) finishEdit(true); select(null); }
       };
       stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+      stage.addEventListener('dblclick', (e) => {
+        if (board || !editsEnabled || e.target.closest('#zoom, #tools, a, textarea')) return;
+        const card = e.target.closest('.node[data-node]');
+        if (card) { startEdit(card.dataset.node); return; }
+        if (e.target === stage || e.target === world || e.target.closest('svg.edges')) { const p = toWorld(e.clientX, e.clientY); addCardAt(p.x, p.y); }
+      });
       stage.addEventListener('wheel', (e) => {
-        if (board) return;
+        if (board || e.target.closest('textarea')) return;
         e.preventDefault(); const r = stage.getBoundingClientRect();
         if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
         else { view.x -= e.deltaX; view.y -= e.deltaY; apply(); }
       }, { passive: false });
+      document.addEventListener('keydown', (e) => {
+        if (e.target.closest?.('input, textarea, select') || !editsEnabled) return;
+        if (e.key === 'Escape') { if (connectFrom) cancelConnect(); else select(null); return; }
+        if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+        if (kind === 'canvas' && selectedEdge) { e.preventDefault(); const eid = selectedEdge; selectedEdge = null; submit({ type: 'edge.delete', id: eid }); }
+        else if (selected) { e.preventDefault(); deleteCard(selected); }
+      });
       $('zin').onclick = () => { const r = stage.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); };
       $('zout').onclick = () => { const r = stage.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); };
       $('zfit').onclick = fit;
@@ -1253,11 +1787,16 @@
 
       async function loadComments() {
         try {
-          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}/comments`, { cache: 'no-store' });
+          const r = await fetch(`${api}/comments`, { cache: 'no-store' });
           if (r.ok) { comments = (await r.json()).comments || []; list(); badges(); }
         } catch { }
       }
 
+      let formHTML = $('form').innerHTML;
+      function commentsForm() {
+        if (!commentsEnabled) { $('form').innerHTML = `<p class="note">Comments are turned off for this ${board ? 'board' : 'canvas'}.</p>`; return; }
+        if (!$('send')) { $('form').innerHTML = formHTML; $('name').value = store.get('canvasCommentName') || ''; $('chipx').onclick = () => select(null); }
+      }
       $('form').addEventListener('submit', async (e) => {
         e.preventDefault(); $('err').textContent = '';
         const name = $('name').value.trim(), text = $('text').value.trim();
@@ -1265,7 +1804,7 @@
         store.set('canvasCommentName', name);
         $('send').disabled = true;
         try {
-          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}/comments`, {
+          const r = await fetch(`${api}/comments`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text, nodeId: selected }),
           });
           const body = await r.json().catch(() => ({}));
@@ -1277,20 +1816,20 @@
 
       async function load() {
         try {
-          const r = await fetch(`/api/canvases/${encodeURIComponent(id)}`, { cache: 'no-store' });
-          if (!r.ok) throw new Error(r.status === 404 ? 'This canvas is not shared, or the link is wrong.' : 'Could not load the canvas.');
-          const data = await r.json();
-          commentsEnabled = data.commentsEnabled;
-          if (data.kind === 'board' && data.board) { board = data.board; movesEnabled = data.movesEnabled !== false; document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
-          else canvas = data.canvas;
-          document.title = data.title; $('title').textContent = data.title;
+          const data = await fetchDoc();
+          kind = data.kind === 'board' && data.board ? 'board' : 'canvas';
+          if (kind === 'board') { document.body.classList.add('board'); stage.setAttribute('aria-label', 'Board'); }
+          adopt(data);
           $('updated').textContent = `Updated ${new Date(data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-          if (!commentsEnabled) { $('form').innerHTML = `<p class="note">Comments are turned off for this ${board ? 'board' : 'canvas'}.</p>`; }
+          commentsForm();
+          if (editsEnabled) $('hint').textContent = kind === 'board' ? 'Tip: click a card to comment on it, move it, or edit it.' : 'Tip: double-click the board to add a card. Click a card to comment, edit, or connect it.';
+          else if (movesEnabled) $('hint').textContent = 'Tip: click a card to comment on it or move it.';
           $('msg').remove();
-          if (board) renderBoard(); else { render(); fit(); }
+          rebuild();
+          if (kind === 'canvas') fit();
           loadComments();
-          setInterval(() => { if (!document.hidden) loadComments(); }, 30000);
-          if (board) setInterval(refreshBoard, 15000);
+          setInterval(() => { if (!document.hidden) loadComments(); }, 15000);
+          poll();
         } catch (err) { $('msg').textContent = err.message; $('title').textContent = 'Shared canvas'; }
       }
       window.addEventListener('resize', () => canvas && apply());

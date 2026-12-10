@@ -7,5 +7,7 @@ export default function handler(req, res) {
     storage: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
     keySet: Boolean(process.env.SHARE_TOKEN),
     owner: isOwner(req),
+    // Web editing with a change log at /api/canvases/:id/ops.
+    features: ['ops'],
   });
 }

@@ -1,6 +1,6 @@
 # Almanac Canvas
 
-Share an Almanac Desk canvas to the web. Anyone with the link can view it and comment with just their name. Each person runs their own copy of this small service on Vercel.
+Share an Almanac Desk canvas or board to the web. Anyone with the link can view it, comment with just their name, and (unless you turn it off) edit it: add, edit, move, resize, connect, and delete cards on a canvas, or add, edit, and move cards on a board. Edits show up live for everyone with the page open, and come back into Almanac Desk. Each person runs their own copy of this small service on Vercel.
 
 ## Set up (about 5 minutes)
 
@@ -18,16 +18,31 @@ Share an Almanac Desk canvas to the web. Anyone with the link can view it and co
 
 Canvases and comments live in your project's Vercel Blob store. Links use a random code; pages ask search engines not to list them. Only someone with your key can share, update, or delete. Stop sharing a canvas from the app to delete its copy and comments.
 
+## Live editing
+
+Every edit is an operation with a number, kept in a change log next to the shared copy (`ops/<id>.json` in Blob, the newest 300 or about 1.5 MB). Open pages ask for the operations after the last one they have every 2 seconds while the tab shows (5 seconds after five quiet minutes, 30 seconds when hidden), so others see an edit within a couple of seconds. Later edits win, field by field. A card someone is typing in is left alone until they finish.
+
+Almanac Desk reads the same log and applies it to your `.canvas` or `.board` file, keeping card ids. When you (or Claude) change the file, the app sends the new version; the service turns the difference into operations, so open pages update without reloading. The app's update names the last operation it has taken in, and is refused until it has taken in any newer web edits, so a web edit is never overwritten. If the log no longer reaches back far enough, the app and the page take the shared copy as it is.
+
+Each poll reads the change log from Blob once, so a page left open counts toward your Blob operations (about 1,800 an hour while visible and active).
+
+**Anyone with the link can edit** is on for new shares and can be turned off from the app's Share menu. Cards added on the web carry the name the person gave (`almanacAuthor`). Cards made from notes and images can be moved and resized on the web, but their text stays as it is in your notes.
+
 ## API
 
 | Method | Path | Who |
 |---|---|---|
 | POST | `/api/canvases` `{title, canvas, commentsEnabled}` | owner |
-| PUT | `/api/canvases/:id` | owner |
+| PUT | `/api/canvases/:id` `{canvas or board, title, commentsEnabled, editsEnabled, baseSeq}` | owner |
 | DELETE | `/api/canvases/:id` | owner |
 | GET | `/api/canvases/:id` | anyone with the link |
 | GET, POST | `/api/canvases/:id/comments` | anyone with the link |
+| GET | `/api/canvases/:id/ops?after=<n>` | anyone with the link: `{opSeq, ops, gap}` |
+| POST | `/api/canvases/:id/ops` `{op, opId, client, name, after}` | anyone with the link, while editing is on |
+| GET, POST | `/api/canvases/:id/moves` | the older board move log, still kept for older apps |
 | DELETE | `/api/canvases/:id/comments/:commentId` | owner |
 | GET | `/api/health` | anyone (says whether your key matches) |
+
+Run `npm test` to check the change log against an in-memory store.
 
 Owner requests send `Authorization: Bearer <SHARE_TOKEN>`. Set `BLOB_ACCESS` to `public` or `private` to skip the store access check.

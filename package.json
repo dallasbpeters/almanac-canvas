@@ -2,6 +2,9 @@
   "name": "almanac-canvas",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node --experimental-test-module-mocks --test test/"
+  },
   "engines": {
     "node": ">=20"
   },
