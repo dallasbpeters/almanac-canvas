@@ -40,7 +40,8 @@ Claude apps (Claude Duet, claude.ai, Claude Code) can use your Almanac Desk task
 
 - **Sign-in:** Claude registers itself and opens a sign-in page. Only you get in: Sign in with Slack as `OWNER_SLACK_ID` (your Slack member ID; set it in Vercel), or paste your key. Tokens last an hour and refresh for 90 days. Change `SESSION_SECRET` to sign every app out.
 - **Reads** (`today`, `list_tasks`, `show_task`, `search_notes`, `read_note`) answer from a snapshot Almanac Desk sends when something changes: open tasks, tasks done in the last two weeks, the day's focus, a list of notes, and the text of the 80 newest notes (`desk/snapshot.json`).
-- **Changes** (`add_task`, `complete_task`, `update_task`, `append_to_note`, and reading an older note) wait in `desk/actions.json`. Almanac Desk checks every 15 seconds, does them with `almanac-tasks`, and sends back the result. The tool waits up to 18 seconds for it; if the Mac is asleep, the change waits until the app is open again.
+- **Boards and canvases** (`list_boards`, `read_board`) come in the same snapshot; `add_card`, `move_card`, and `add_to_canvas` change them on the Mac (never the Agent review board).
+- **Changes** (`add_task`, `complete_task`, `update_task`, `append_to_note`, board and canvas changes, and reading an older note) wait in `desk/actions.json`. Almanac Desk checks every 15 seconds, does them with `almanac-tasks`, and sends back the result. The tool waits up to 18 seconds for it; if the Mac is asleep, the change waits until the app is open again.
 - Almanac Desk asks for changes about 5,800 times a day while it runs, so it counts toward your Blob operations.
 
 ## API

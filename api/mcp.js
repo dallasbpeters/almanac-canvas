@@ -6,6 +6,7 @@ import { canUseDesk } from '../lib/oauth.js';
 import {
   readSnapshot, enqueue, waitFor, todayIn, age, view, findTask, line, full, searchNotes, cleanNotePath,
 } from '../lib/desk.js';
+import { findDoc, docTitle, summary, render, plain } from '../lib/boards.js';
 
 export const config = { maxDuration: 60 };
 
@@ -64,7 +65,7 @@ export const TOOLS = [
   },
   {
     name: 'search_notes',
-    description: "Finds notes in the user's Almanac Desk notes (daily notes, meetings, people, projects, docs) by words in their name or text. Returns paths for read_note.",
+    description: "Finds notes in the user's Almanac Desk notes (daily notes, meetings, people, projects, docs), boards, and canvases by words in their name or text. Returns paths for read_note (or read_board).",
     inputSchema: { type: 'object', properties: { query: str('Words to find') }, required: ['query'] },
     annotations: { readOnlyHint: true },
   },
@@ -79,6 +80,34 @@ export const TOOLS = [
     description: "Adds Markdown to the end of a note, making the note if it is new. Leave out path for today's daily note. Use for things the user wants written down; never rewrites what is there.",
     inputSchema: { type: 'object', properties: { text: str('Markdown to add'), path: str('Note path') }, required: ['text'] },
   },
+  {
+    name: 'list_boards',
+    description: "The user's boards (Kanban: columns of cards, separate from My Tasks) and canvases (cards, groups, and arrows on a whiteboard), with paths for read_board.",
+    inputSchema: { type: 'object', properties: { kind: str('Only boards or only canvases', { enum: ['board', 'canvas'] }) } },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'read_board',
+    description: 'Reads one board or canvas as Markdown: a board by column with its cards (notes, checklists, links), a canvas by group with its cards and arrows. board is its path or name.',
+    inputSchema: { type: 'object', properties: { board: str('Board or canvas path or name') }, required: ['board'] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'add_card',
+    description: 'Adds a card to a board column (by column title or id; the first column if left out). Board cards are not tasks; use add_task for My Tasks.',
+    inputSchema: { type: 'object', properties: { board: str('Board path or name'), column: str('Column title or id'), title: str('Card title'), notes: str('Card notes (Markdown)') }, required: ['board', 'title'] },
+  },
+  {
+    name: 'move_card',
+    description: 'Moves a board card to another column (by title or id), at the end.',
+    inputSchema: { type: 'object', properties: { board: str('Board path or name'), card: str('Card id or title words'), column: str('Column title or id') }, required: ['board', 'card', 'column'] },
+  },
+  {
+    name: 'add_to_canvas',
+    description: 'Adds a text card to a canvas, below what is there (inside a group, when group names one).',
+    inputSchema: { type: 'object', properties: { canvas: str('Canvas path or name'), text: str('Card text (Markdown)'), group: str('Group label or id') }, required: ['canvas', 'text'] },
+  },
+
 ];
 
 const text = (t, isError = false) => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError: true } : {}) });
@@ -151,7 +180,10 @@ export async function callTool(name, args = {}) {
     }
     case 'search_notes': {
       if (!snap) return text(stale, true);
-      const hits = searchNotes(snap, args.query);
+      const words = String(args.query || '').toLowerCase().split(/\s+/).filter(Boolean);
+      const docHits = (snap.docs || []).filter((d) => { const hay = `${d.path}\n${plain(d)}`.toLowerCase(); return words.length && words.every((w) => hay.includes(w)); })
+        .map((d) => ({ path: d.path, title: `${docTitle(d)} (${d.kind}; open with read_board)`, modified: d.modified }));
+      const hits = [...searchNotes(snap, args.query), ...docHits].slice(0, 20);
       if (!hits.length) return text(`No notes match "${args.query}".${asOf}`);
       return text(hits.map((h) => `- ${h.path}${h.title && h.title !== h.path ? ` — ${h.title}` : ''} (${(h.modified || '').slice(0, 10)})${h.snippet ? `\n  …${h.snippet}…` : ''}`).join('\n') + asOf);
     }
@@ -168,6 +200,36 @@ export async function callTool(name, args = {}) {
       const path = args.path ? cleanNotePath(args.path) : `${today}.md`;
       if (!path) return text('That is not a note path.', true);
       return change('append_note', { path, text: body }, `add to ${path}`);
+    }
+    case 'list_boards': {
+      if (!snap) return text(stale, true);
+      const docs = (snap.docs || []).filter((d) => !args.kind || d.kind === args.kind);
+      if (!docs.length) return text(`No ${args.kind ? `${args.kind}s` : 'boards or canvases'} yet.${asOf}`);
+      return text(docs.map((d) => `- ${docTitle(d)} (${d.kind}, ${summary(d)}, changed ${(d.modified || '').slice(0, 10)}): ${d.path}`).join('\n') + asOf);
+    }
+    case 'read_board': {
+      if (!snap) return text(stale, true);
+      const doc = findDoc(snap.docs, args.board);
+      return doc ? text(render(doc) + asOf) : text(`No board or canvas matches "${args.board}". Try list_boards.`, true);
+    }
+    case 'add_card':
+    case 'move_card': {
+      const doc = snap ? findDoc(snap.docs, args.board, 'board') : null;
+      if (!doc) return text(`No board matches "${args.board}". Try list_boards.`, true);
+      if (/(^|\/)Agent review\.board$/.test(doc.path)) return text('The Agent review board is made by almanac-agent. Use the Agents tab instead.', true);
+      if (name === 'add_card') {
+        const title = cap(args.title, 300);
+        if (!title) return text('A card needs a title.', true);
+        return change('add_card', { path: doc.path, column: cap(args.column, 120), title, notes: cap(args.notes, 10000) }, `add "${title}" to ${docTitle(doc)}`);
+      }
+      return change('move_card', { path: doc.path, card: cap(args.card, 300), column: cap(args.column, 120) }, `move "${args.card}" on ${docTitle(doc)}`);
+    }
+    case 'add_to_canvas': {
+      const doc = snap ? findDoc(snap.docs, args.canvas, 'canvas') : null;
+      if (!doc) return text(`No canvas matches "${args.canvas}". Try list_boards.`, true);
+      const body = typeof args.text === 'string' ? args.text.trim().slice(0, 10000) : '';
+      if (!body) return text('Nothing to add.', true);
+      return change('add_to_canvas', { path: doc.path, text: body, group: cap(args.group, 120) }, `add a card to ${docTitle(doc)}`);
     }
     default:
       return null;
@@ -187,7 +249,7 @@ async function answer(msg) {
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'almanac-desk', title: 'Almanac Desk', version: '1.0.0' },
-        instructions: "The user's Almanac Desk: My Tasks (their commitments, with a daily Highlight and three things) and their notes (daily notes, meetings, people, projects). Start with today. Changes are done by Almanac Desk on their Mac, usually within seconds. Task ids are 8 characters; show titles to the user, not ids.",
+        instructions: "The user's Almanac Desk: My Tasks (their commitments, with a daily Highlight and three things) their notes (daily notes, meetings, people, projects), and their boards and canvases. Start with today. Changes are done by Almanac Desk on their Mac, usually within seconds. Task ids are 8 characters; show titles to the user, not ids.",
       });
     }
     case 'ping': return reply(msg.id, {});

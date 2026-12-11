@@ -151,3 +151,39 @@ async function mcp_call(name, args = {}) {
   const r = await call(mcp, { method: 'POST', auth: 'owner-key-owner-key', body: { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name, arguments: args } } });
   return r.body.result.content[0].text;
 }
+
+test('boards and canvases: list, read, search, and changes', async () => {
+  const docs = [
+    { path: 'boards/Christmas List.board', kind: 'board', modified: '2026-12-01', data: { columns: [
+      { id: 'c1', title: 'Ideas', cards: [{ id: 'k1', title: 'Lego set', notes: 'For Addison', checklist: [{ text: 'Check price', done: true }] }] },
+      { id: 'c2', title: 'Bought', cards: [] }] } },
+    { path: 'boards/Agent review.board', kind: 'board', modified: '2026-12-01', data: { columns: [] } },
+    { path: 'canvases/2027 Vision.canvas', kind: 'canvas', modified: '2026-12-02', data: {
+      nodes: [{ id: 'g1', type: 'group', label: 'Goals', x: 0, y: 0, width: 500, height: 500 },
+        { id: 'n1', type: 'text', text: 'Grow Optics\nmore detail', x: 10, y: 10, width: 100, height: 50 },
+        { id: 'n2', type: 'text', text: 'Write weekly', x: 900, y: 0, width: 100, height: 50 }],
+      edges: [{ id: 'e1', fromNode: 'n1', toNode: 'n2', label: 'leads to' }] } },
+  ];
+  await call(deskRoute, { method: 'PUT', query: { action: 'snapshot' }, body: { ...snapshot, docs }, auth: 'owner-key-owner-key' });
+  const list = await mcp_call('list_boards');
+  assert.match(list, /Christmas List \(board, 2 columns, 1 cards/);
+  assert.match(list, /2027 Vision \(canvas, 2 cards, 1 arrows/);
+  const board = await mcp_call('read_board', { board: 'christmas list' });
+  assert.match(board, /## Ideas \[c1\] \(1\)\n- Lego set \[k1\]\n  For Addison\n  - \[x\] Check price/);
+  const canvas = await mcp_call('read_board', { board: '2027 Vision' });
+  assert.match(canvas, /## Goals \[g1\]\n- Grow Optics \[n1\]\n  more detail/);
+  assert.match(canvas, /## Not in a group\n- Write weekly \[n2\]/);
+  assert.match(canvas, /Grow Optics → Write weekly \(leads to\)/);
+  assert.match(await mcp_call('search_notes', { query: 'lego' }), /Christmas List.board/);
+  assert.match(await mcp_call('add_card', { board: 'Agent review', title: 'x' }), /made by almanac-agent/);
+
+  const pending = mcp_call('add_card', { board: 'Christmas', column: 'Bought', title: 'Bike' });
+  let actions = [];
+  for (let i = 0; i < 50 && !actions.length; i++) {
+    await new Promise((r) => setTimeout(r, 20));
+    actions = (await call(deskRoute, { query: { action: 'actions' }, auth: 'owner-key-owner-key' })).body.actions;
+  }
+  assert.deepEqual(actions[0].args, { path: 'boards/Christmas List.board', column: 'Bought', title: 'Bike' });
+  await call(deskRoute, { method: 'POST', query: { action: 'results' }, auth: 'owner-key-owner-key', body: { results: [{ id: actions[0].id, ok: true, output: 'Added "Bike" to Bought.' }] } });
+  assert.match(await pending, /Added "Bike"/);
+});
