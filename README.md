@@ -34,6 +34,15 @@ Almanac Desk can hook a shared canvas to a Slack channel, through the same Slack
 
 **Sign in with Slack** on the shared page uses the same Slack app. Add its credentials (Basic Information > App Credentials) to Vercel: `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, and optionally `SLACK_TEAM_ID` (only your workspace) and `SESSION_SECRET` (signs the sign-in cookie; `SHARE_TOKEN` otherwise). Guests can still comment with just a name.
 
+## Claude connector (optional)
+
+Claude apps (Claude Duet, claude.ai, Claude Code) can use your Almanac Desk tasks and notes through `https://<your project>/mcp`. Add it as a custom connector, or install the `almanac-desk` plugin. Turn it on in Almanac Desk > Settings > Connections > Canvas sharing > **Claude connector**.
+
+- **Sign-in:** Claude registers itself and opens a sign-in page. Only you get in: Sign in with Slack as `OWNER_SLACK_ID` (your Slack member ID; set it in Vercel), or paste your key. Tokens last an hour and refresh for 90 days. Change `SESSION_SECRET` to sign every app out.
+- **Reads** (`today`, `list_tasks`, `show_task`, `search_notes`, `read_note`) answer from a snapshot Almanac Desk sends when something changes: open tasks, tasks done in the last two weeks, the day's focus, a list of notes, and the text of the 80 newest notes (`desk/snapshot.json`).
+- **Changes** (`add_task`, `complete_task`, `update_task`, `append_to_note`, and reading an older note) wait in `desk/actions.json`. Almanac Desk checks every 15 seconds, does them with `almanac-tasks`, and sends back the result. The tool waits up to 18 seconds for it; if the Mac is asleep, the change waits until the app is open again.
+- Almanac Desk asks for changes about 5,800 times a day while it runs, so it counts toward your Blob operations.
+
 ## API
 
 | Method | Path | Who |
@@ -47,6 +56,8 @@ Almanac Desk can hook a shared canvas to a Slack channel, through the same Slack
 | POST | `/api/canvases/:id/ops` `{op, opId, client, name, after}` | anyone with the link, while editing is on |
 | GET, POST | `/api/canvases/:id/moves` | the older board move log, still kept for older apps |
 | DELETE, PATCH | `/api/canvases/:id/comments/:commentId` (PATCH `{slackTs, slackChannel}`) | owner |
+| POST | `/mcp` | the Claude connector (OAuth: `/.well-known/oauth-protected-resource`, `/api/oauth/register`, `/authorize`, `/token`) |
+| PUT, GET, POST | `/api/desk/snapshot`, `/actions`, `/results` | owner (Almanac Desk) |
 | GET | `/api/health` | anyone (says whether your key matches) |
 | GET | `/api/slack/login?return=/c/:id`, `/api/slack/callback`, `/api/slack/me`; POST `/api/slack/logout` | Sign in with Slack |
 
